@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教师管理 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="teachers">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>教师管理</h2>
+          <div class="sub">教师科目与在职状态 · 需「排课管理」权限</div>
+        </div>
+      </div>
+      <div id="crud-main"></div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    UI.crud({
+      title: '教师', perm: 'classes', endpoint: '/api/teachers', newLabel: '新建教师',
+      columns: [
+        { key: 'name', label: '姓名' },
+        { key: 'phone', label: '手机号' },
+        { key: 'subject', label: '任教科目', type: 'dict:subject' },
+        { key: 'status', label: '状态', type: 'tag' }
+      ],
+      fields: [
+        { key: 'name', label: '姓名', required: true },
+        { key: 'phone', label: '手机号' },
+        { key: 'subject', label: '任教科目', type: 'select', dict: 'subject' },
+        { key: 'status', label: '状态', type: 'select', options: [{ value: '在职', label: '在职' }, { value: '离职', label: '离职' }] }
+      ]
+    });
+  </script>
+</body>
+</html>

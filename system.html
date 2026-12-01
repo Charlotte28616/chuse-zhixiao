@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账号与权限 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="system">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>账号与权限</h2>
+          <div class="sub">权限点 × 角色矩阵 · 菜单可见性与接口校验同源（permissions.js 唯一权威）</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">当前身份</div>
+        <p style="margin:0;color:var(--color-text-2)">
+          当前角色：<b id="cur-role">—</b>　拥有权限：<span id="cur-perms">—</span>
+        </p>
+        <p style="margin:8px 0 0;color:var(--color-text-3);font-size:13px">
+          提示：左侧栏底部可切换角色，观察菜单可见性变化（无权限的菜单会隐藏）。直接访问无权限页面或调用其接口会被拦截（接口返回 403）。
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">权限矩阵</div>
+        <div id="matrix">加载中…</div>
+      </div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var host = document.getElementById('matrix');
+      var curRole = document.getElementById('cur-role');
+      var curPerms = document.getElementById('cur-perms');
+
+      if (!Auth.can('users.manage')) {
+        curRole.textContent = Dict.label('role', Auth.role());
+        curPerms.textContent = '—';
+        host.innerHTML = '<div class="empty">无权限访问：账号与权限（当前角色：' + Dict.label('role', Auth.role()) + '）</div>';
+        return;
+      }
+
+      var perms = Permissions.PERMISSIONS, roles = Permissions.roles();
+      var html = '<div class="table-wrap"><table class="data-table perm-table"><thead><tr><th>权限点 / 角色</th>' +
+        roles.map(function (r) { return '<th>' + r.name + '</th>'; }).join('') + '</tr></thead><tbody>';
+      perms.forEach(function (p) {
+        html += '<tr><td>' + p.name + '<span style="color:var(--color-text-3);font-size:12px"> (' + p.code + ')</span></td>';
+        roles.forEach(function (r) {
+          var has = Permissions.can(r.code, p.code);
+          html += '<td>' + (has ? '<span class="perm-check">✓</span>' : '<span class="perm-no">—</span>') + '</td>';
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      host.innerHTML = html;
+
+      curRole.textContent = Dict.label('role', Auth.role());
+      curPerms.textContent = Auth.perms().join('、') || '—';
+    })();
+  </script>
+</body>
+</html>

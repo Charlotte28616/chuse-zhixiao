@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课表排课 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="schedule">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>课表排课</h2><div class="sub">周视图看板 · 按班级常规课表推算 · 时间冲突高亮</div></div>
+      <span class="muted" id="tip" style="font-size:13px"></span>
+    </div>
+    <div class="card">
+      <div id="board" style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px"></div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var board = document.getElementById('board');
+  var tip = document.getElementById('tip');
+  var WEEK = [{ d: 1, n: '周一' }, { d: 2, n: '周二' }, { d: 3, n: '周三' }, { d: 4, n: '周四' }, { d: 5, n: '周五' }, { d: 6, n: '周六' }, { d: 0, n: '周日' }];
+
+  function overlap(a, b) { return a.day === b.day && a.start < b.end && b.start < a.end; }
+  function load() {
+    Api.get('/api/classes').then(function (r) {
+      if (!r || !r.ok) { board.innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc((r && r.message) || '加载失败') + '</div>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+      var classes = r.data.list || [];
+      var slots = [];
+      classes.forEach(function (c) { (c.weekly || []).forEach(function (w) { slots.push({ day: w.day, start: w.start, end: w.end, cls: c }); }); });
+      tip.textContent = '共 ' + classes.length + ' 个班级，' + slots.length + ' 个常规课时';
+      board.innerHTML = WEEK.map(function (col) {
+        var daySlots = slots.filter(function (s) { return s.day === col.d; });
+        var cards = daySlots.map(function (s) {
+          var conflict = slots.some(function (o) { return o !== s && overlap(s, o); });
+          var border = conflict ? 'var(--color-danger)' : 'var(--color-border-strong)';
+          return '<div style="background:var(--color-surface);border:1px solid ' + border + ';border-radius:6px;padding:8px;margin-bottom:6px;font-size:12px">' +
+            '<div style="font-weight:600;color:var(--color-text)">' + esc(s.cls.name) + '</div>' +
+            '<div class="muted">' + esc(s.start) + '-' + esc(s.end) + '</div>' +
+            '<div class="muted">' + esc(s.cls.teacher || '—') + ' · ' + esc(Dict.label('subject', s.cls.subject)) + '</div>' +
+            (conflict ? '<div class="tag tag-danger" style="margin-top:4px">冲突</div>' : '') +
+            '</div>';
+        }).join('') || '<div class="muted" style="font-size:12px;padding:8px">无课</div>';
+        return '<div style="border:1px solid var(--color-border);border-radius:8px;padding:8px;min-height:240px;background:var(--color-surface-2)">' +
+          '<div style="font-family:var(--font-title);font-weight:600;margin-bottom:8px;text-align:center">' + col.n + '</div>' + cards + '</div>';
+      }).join('');
+    });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

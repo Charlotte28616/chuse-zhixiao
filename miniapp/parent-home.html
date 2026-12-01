@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家长首页 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="parent-home" data-side="parent">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">首页</div><div class="m-sub">白梓萱的家长</div></div><div class="m-avatar">白</div></div>
+  <div class="m-page">
+    <div class="m-hero"><div class="h-t">今天</div><div class="h-v" id="today">—</div><div class="h-f" id="next">—</div></div>
+    <div class="m-card"><div class="m-card-t">本月概况</div>
+      <div class="m-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div style="text-align:center"><div style="font-family:var(--font-num);font-size:22px;font-weight:700" id="attRate">—</div><div class="muted" style="font-size:12px">出勤率</div></div>
+        <div style="text-align:center"><div style="font-family:var(--font-num);font-size:22px;font-weight:700" id="attCount">—</div><div class="muted" style="font-size:12px">已上课次</div></div>
+        <div style="text-align:center"><div style="font-family:var(--font-num);font-size:22px;font-weight:700" id="classCnt">—</div><div class="muted" style="font-size:12px">在读班级</div></div>
+      </div>
+    </div>
+    <div class="m-card"><div class="m-card-t">最新课堂报告</div>
+      <div class="m-list-item" style="margin-bottom:0"><div class="m-avatar-sm">报</div><div class="m-li-main">
+        <div class="m-li-t">美术提高 · 色彩练习</div><div class="m-li-s">教学目标达成 90% · 老师的话：专注度很好</div></div><span class="muted">›</span></div>
+    </div>
+    <div class="m-card"><div class="m-card-t">最近照片</div>
+      <div class="m-photo-grid"><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div></div>
+    </div>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var childClass = 'CL2026003';
+  Promise.all([Api.get('/api/classes'), Api.get('/api/attendance-rate')]).then(function (res) {
+    var cs = (res[0] && res[0].ok) ? res[0].data.list : [];
+    var cls = cs.filter(function (c) { return c.code === childClass; })[0];
+    var today = new Date(Business.today() + 'T00:00:00'); var wd = today.getDay();
+    var hasToday = cls && (cls.weekly || []).some(function (w) { return w.day === wd; });
+    document.getElementById('today').textContent = hasToday ? '今天有课' : '今天没有课';
+    if (cls) {
+      var w = (cls.weekly || [])[0];
+      document.getElementById('next').textContent = w ? ('下次课：' + escTime(w) + ' · ' + cls.name) : cls.name;
+    }
+    document.getElementById('classCnt').textContent = cls ? 1 : 0;
+    var rate = (res[1] && res[1].ok) ? res[1].data : { rate: 0, actual: 0 };
+    document.getElementById('attRate').textContent = rate.rate + '%';
+    document.getElementById('attCount').textContent = rate.actual;
+  });
+  function escTime(w) { return w.start + '-' + w.end; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 学习报告 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="ai.css">
+<style>@media print{#app-nav,.app-topbar,.no-print{display:none!important}.app-content{margin:0!important;padding:0!important}}</style>
+</head>
+<body data-page="ai-report">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>AI 学习报告<span class="ai-demo-badge">演示数据</span></h2><div class="sub" id="sub">由华为盘古大模型生成 · 教师审核后方可发布给家长</div></div>
+      <div class="no-print"><button class="btn" id="btnExport">导出</button> <button class="btn" id="btnSave">保存</button> <button class="btn btn-primary" id="btnPublish">发布</button></div>
+    </div>
+    <div class="grid-2" style="grid-template-columns:1.3fr 1fr">
+      <div>
+        <div class="card"><div class="card-title">学生与课程</div><dl class="kv-list" id="info"></dl></div>
+        <div class="card"><div class="card-title">本次学习综合评分</div>
+          <div class="score-grid" id="scores"></div>
+        </div>
+        <div class="card"><div class="card-title">能力发展（历史对比）</div><div id="histLine"></div></div>
+      </div>
+      <div>
+        <div class="card"><div class="card-title">动作表现优秀的部分</div><textarea class="input" id="f_strengths" style="height:80px;padding:8px"></textarea></div>
+        <div class="card"><div class="card-title">存在的问题及错误动作</div><textarea class="input" id="f_problems" style="height:80px;padding:8px"></textarea></div>
+        <div class="card"><div class="card-title">AI 动作纠正建议</div><textarea class="input" id="f_advice" style="height:70px;padding:8px"></textarea></div>
+        <div class="card"><div class="card-title">个性化课后练习计划</div><textarea class="input" id="f_homework" style="height:70px;padding:8px"></textarea></div>
+        <div class="card"><div class="card-title">审核状态</div>
+          <div id="reviewBox" style="display:flex;align-items:center;gap:10px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var id = (location.search.match(/[?&]id=([^&]*)/) || [])[1] || 'RP2026120101';
+  var report = null, reviewed = false;
+  function setText(i, v) { var el = document.getElementById(i); if (el) el.value = v == null ? '' : v; }
+
+  AiApi.getReport(id).then(function (r) {
+    if (!r || !r.ok) { UI.toast((r && r.message) || '加载失败', 'danger'); return; }
+    report = r.data; reviewed = !!report.reviewed;
+    document.getElementById('sub').textContent = '报告 ' + report.id + ' · ' + report.student + ' · ' + report.date;
+    document.getElementById('info').innerHTML =
+      '<dt>学生</dt><dd>' + esc(report.student) + '</dd>' +
+      '<dt>班级</dt><dd>' + esc(report.className) + '</dd>' +
+      '<dt>训练内容</dt><dd>' + esc(report.action) + '</dd>' +
+      '<dt>日期</dt><dd>' + esc(report.date) + '</dd>';
+    var s = report.abilities, o = report.overall;
+    document.getElementById('scores').innerHTML =
+      '<div class="score-card primary"><div class="s-num">' + o + '</div><div class="s-lbl">综合</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.posture + '</div><div class="s-lbl">姿态</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.rhythm + '</div><div class="s-lbl">节奏</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.flow + '</div><div class="s-lbl">连贯</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.completion + '</div><div class="s-lbl">完成</div></div>';
+    document.getElementById('histLine').innerHTML = AiViz.line([{ name: '历次评分', color: '#C2451C', data: report.history.map(function (h) { return { t: h.date.slice(5), v: h.score }; }) }]);
+    setText('f_strengths', report.strengths); setText('f_problems', report.problems);
+    setText('f_advice', report.advice); setText('f_homework', report.homework);
+    renderReview();
+  });
+  AiViz && null;
+
+  function renderReview() {
+    document.getElementById('reviewBox').innerHTML =
+      (reviewed ? '<span class="tag tag-success">已审核</span>' : '<span class="tag tag-warning">待审核</span>') +
+      '<button class="btn btn-sm" id="btnReview">' + (reviewed ? '取消审核' : '通过审核') + '</button>' +
+      '<span class="muted" style="font-size:12px">未审核不得对家长发布</span>';
+    document.getElementById('btnReview').addEventListener('click', function () { reviewed = !reviewed; renderReview(); UI.toast(reviewed ? '已通过审核' : '已取消审核', 'success'); });
+  }
+  function collect() {
+    return { id: report.id, student: report.student, className: report.className, action: report.action, date: report.date,
+      overall: report.overall, abilities: report.abilities, history: report.history,
+      strengths: document.getElementById('f_strengths').value, problems: document.getElementById('f_problems').value,
+      advice: document.getElementById('f_advice').value, homework: document.getElementById('f_homework').value, reviewed: reviewed };
+  }
+  document.getElementById('btnSave').addEventListener('click', function () {
+    AiApi.saveReport(collect()).then(function (r) { if (r && r.ok) UI.toast('报告已保存（演示数据）', 'success'); });
+  });
+  document.getElementById('btnPublish').addEventListener('click', function () {
+    if (!reviewed) { UI.toast('请先通过审核再发布', 'warning'); return; }
+    AiApi.publishReport(report.id).then(function (r) { if (r && r.ok) UI.toast('已发布给家长', 'success'); });
+  });
+  document.getElementById('btnExport').addEventListener('click', function () { window.print(); });
+})();
+</script>
+</body>
+</html>

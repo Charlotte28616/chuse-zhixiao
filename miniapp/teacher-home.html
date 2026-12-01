@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教师工作台 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="teacher-home" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">工作台</div><div class="m-sub">刘敏 · 舞蹈组 · 主校区</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page">
+    <div class="m-hero"><div class="h-t">今日课次</div><div class="h-v" id="todayCount">—</div><div class="h-f" id="todayDuty">—</div></div>
+    <div class="m-card"><div class="m-card-t">快捷入口</div>
+      <div class="m-grid">
+        <a class="m-quick" href="teacher-att.html"><span class="q-ic">✓</span>登记考勤</a>
+        <a class="m-quick" href="teacher-classes.html"><span class="q-ic">📚</span>我的班级</a>
+        <a class="m-quick" href="teacher-records.html"><span class="q-ic">🗒</span>考勤记录</a>
+        <a class="m-quick" href="teacher-mine.html"><span class="q-ic">👤</span>我的</a>
+      </div>
+    </div>
+    <div class="m-card"><div class="m-card-t">今日课表</div><div id="todayList"><div class="empty">加载中…</div></div></div>
+    <div class="m-card"><div class="m-card-t">待办</div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">今日考勤待登记</div><div class="m-li-s">整班点名后自动扣课时</div></div><span class="tag tag-warning">待办</span></div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">成长相册待上传</div><div class="m-li-s">本周课堂影像</div></div><span class="tag tag-info">提醒</span></div>
+    </div>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var today = Business.today();
+  var wd = new Date(today + 'T00:00:00').getDay();
+  Api.get('/api/classes').then(function (r) {
+    var cs = (r && r.ok) ? r.data.list : [];
+    var todayClasses = cs.filter(function (c) { return (c.weekly || []).some(function (w) { return w.day === wd; }); });
+    document.getElementById('todayCount').textContent = todayClasses.length + ' 节';
+    document.getElementById('todayDuty').textContent = todayClasses.length ? ('首节 ' + todayClasses[0].weekly[0].start + ' · ' + todayClasses[0].name) : '今日无课';
+    var host = document.getElementById('todayList');
+    host.innerHTML = todayClasses.length ? todayClasses.map(function (c) {
+      var w = c.weekly[0];
+      return '<div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">' + esc(c.name) + '</div>' +
+        '<div class="m-li-s">' + esc(w.start) + '-' + esc(w.end) + ' · ' + esc(c.teacher || '') + ' · ' + esc(Dict.label('subject', c.subject)) + '</div></div>' +
+        '<a class="btn btn-sm btn-primary" href="teacher-att.html?class=' + encodeURIComponent(c.code) + '">点名</a></div>';
+    }).join('') : '<div class="empty">今日无课</div>';
+  });
+})();
+</script>
+</body>
+</html>

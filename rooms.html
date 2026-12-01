@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教室管理 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="rooms">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>教室管理</h2>
+          <div class="sub">教室容量与状态 · 需「排课管理」权限</div>
+        </div>
+      </div>
+      <div id="crud-main"></div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    UI.crud({
+      title: '教室', perm: 'classes', endpoint: '/api/rooms', newLabel: '新建教室',
+      columns: [
+        { key: 'name', label: '教室名称' },
+        { key: 'campusName', label: '所属校区' },
+        { key: 'capacity', label: '容量', align: 'right' },
+        { key: 'status', label: '状态', type: 'tag' }
+      ],
+      fields: [
+        { key: 'name', label: '教室名称', required: true },
+        { key: 'campusName', label: '所属校区', type: 'select', options: [{ value: '主校区', label: '主校区' }, { value: '东城校区', label: '东城校区' }] },
+        { key: 'capacity', label: '容量', type: 'number' },
+        { key: 'status', label: '状态', type: 'select', options: [{ value: '启用', label: '启用' }, { value: '停用', label: '停用' }] }
+      ]
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>缺课补课 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="makeup">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>缺课补课</h2>
+          <div class="sub">缺课名单由考勤派生 · 补课生成「补课」考勤并计入课消</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="crud-bar">
+          <select id="fClass" class="select" style="max-width:220px"></select>
+          <button class="btn" id="btnLoad">载入缺课名单</button>
+          <span style="flex:1"></span>
+          <span id="tip" style="color:var(--color-text-3);font-size:13px"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>学员</th><th>班级</th><th>缺课日期</th><th>状态</th><th style="width:120px">操作</th></tr></thead>
+            <tbody id="body"><tr><td colspan="5" class="empty">选择班级后载入缺课名单</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="business.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var fClass = document.getElementById('fClass');
+      var body = document.getElementById('body');
+      var tip = document.getElementById('tip');
+      var classes = [];
+
+      function statusTag(s) {
+        return s === 'leave' ? '<span class="tag tag-info">请假</span>' : '<span class="tag tag-warning">缺课</span>';
+      }
+
+      function loadClasses() {
+        return Api.get('/api/classes').then(function (r) {
+          classes = (r && r.ok) ? r.data.list : [];
+          fClass.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+        });
+      }
+
+      function load() {
+        Api.get('/api/absences', { classCode: fClass.value || '' }).then(function (r) {
+          if (!r || !r.ok) { body.innerHTML = '<tr><td colspan="5" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; return; }
+          var list = r.data.list;
+          tip.textContent = '共 ' + list.length + ' 条缺课/请假记录';
+          if (!list.length) { body.innerHTML = '<tr><td colspan="5" class="empty">暂无缺课记录</td></tr>'; return; }
+          body.innerHTML = list.map(function (a) {
+            return '<tr><td>' + esc(a.studentName) + '</td><td>' + esc(a.classCode) + '</td><td>' + esc(a.date) + '</td>' +
+              '<td>' + statusTag(a.status) + '</td>' +
+              '<td><button class="btn btn-sm" data-act="makeup" data-id="' + esc(a.id) + '" data-sid="' + esc(a.studentId) + '" data-class="' + esc(a.classCode) + '">登记补课</button></td></tr>';
+          }).join('');
+        });
+      }
+
+      function openMakeup(attId, studentId, classCode) {
+        var bodyHTML = '<div class="field"><label>补课日期</label><input class="input" id="f_date" type="date" value="' + Business.today() + '"></div>' +
+          '<div class="field"><label>补课节数</label><input class="input" id="f_lessons" type="number" value="1"></div>';
+        UI.drawer({
+          title: '登记补课', bodyHTML: bodyHTML, okText: '确认补课',
+          onOk: function (close, panel) {
+            var data = { studentId: studentId, classCode: classCode, date: panel.querySelector('#f_date').value, makeupLessons: panel.querySelector('#f_lessons').value, sourceId: attId };
+            Api.post('/api/attendances/makeup', data).then(function (r) {
+              if (r && r.ok) { close(); UI.toast('补课已登记（扣 ' + r.data.deductLessons + ' 节）', 'success'); load(); }
+              else UI.toast((r && r.message) || '补课登记失败', 'danger');
+            });
+          }
+        });
+      }
+
+      document.getElementById('btnLoad').addEventListener('click', load);
+      body.addEventListener('click', function (e) {
+        if (e.target.getAttribute('data-act') !== 'makeup') return;
+        openMakeup(e.target.getAttribute('data-id'), e.target.getAttribute('data-sid'), e.target.getAttribute('data-class'));
+      });
+
+      loadClasses().then(load);
+    })();
+  </script>
+</body>
+</html>

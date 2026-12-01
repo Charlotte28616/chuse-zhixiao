@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课表 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="parent-schedule" data-side="parent">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">课表</div><div class="m-sub" id="sub">未来 21 天</div></div><div class="m-avatar">白</div></div>
+  <div class="m-page"><div id="list"><div class="empty">加载中…</div></div></div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var childClass = 'CL2026003';
+  var list = document.getElementById('list');
+  Api.get('/api/classes').then(function (r) {
+    var cs = (r && r.ok) ? r.data.list : [];
+    var cls = cs.filter(function (c) { return c.code === childClass; })[0];
+    if (!cls) { list.innerHTML = '<div class="empty">暂无班级</div>'; return; }
+    var weekly = cls.weekly || [];
+    var out = [];
+    var base = new Date(Business.today() + 'T00:00:00');
+    for (var i = 0; i < 21; i++) {
+      var d = new Date(base.getTime() + i * 86400000);
+      var wd = d.getDay();
+      weekly.forEach(function (w) {
+        if (w.day === wd) out.push({ date: d, w: w });
+      });
+    }
+    document.getElementById('sub').textContent = cls.name + ' · 共 ' + out.length + ' 次';
+    list.innerHTML = out.length ? out.map(function (o) {
+      var ds = o.date.getFullYear() + '-' + pad(o.date.getMonth() + 1) + '-' + pad(o.date.getDate());
+      var isToday = ds === Business.today();
+      return '<div class="m-list-item"><div class="m-avatar-sm">' + (o.date.getDate()) + '</div><div class="m-li-main">' +
+        '<div class="m-li-t">' + WEEK[o.date.getDay()] + ' ' + esc(o.w.start) + '-' + esc(o.w.end) + (isToday ? ' · 今天' : '') + '</div>' +
+        '<div class="m-li-s">' + ds + ' · ' + esc(cls.name) + ' · ' + esc(cls.teacher || '') + '</div></div></div>';
+    }).join('') : '<div class="empty">未来 21 天暂无排课</div>';
+  });
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+})();
+</script>
+</body>
+</html>

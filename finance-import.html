@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>导入支出 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="finance">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>导入支出</h2><div class="sub">批量登记支出（简化导入，逐条校验）</div></div>
+      <a class="btn" href="finance.html">返回财务</a>
+    </div>
+    <div class="card" style="max-width:760px">
+      <p class="muted" style="font-size:13px;margin-top:0">每行一条，格式：<b>科目,金额,备注</b>（科目需与支出科目名称一致）。示例：</p>
+      <pre style="background:var(--color-surface-2);padding:10px;border-radius:6px;font-size:12px;margin:0 0 12px">房租,12000,11月房租
+市场推广,3000,地推物料</pre>
+      <div class="field"><label>核算期间</label><input class="input" type="month" id="f_period" style="max-width:180px"></div>
+      <div class="field"><label>导入内容</label><textarea class="input" id="txt" style="height:180px;padding:10px;font-family:var(--font-num)" placeholder="房租,12000,11月房租"></textarea></div>
+      <div><button class="btn btn-primary" id="btnImport">开始导入</button></div>
+      <div id="result" style="margin-top:12px"></div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fPeriod = document.getElementById('f_period');
+  fPeriod.value = Business.today().slice(0, 7);
+  var subjects = [];
+  Api.get('/api/finance/subjects').then(function (r) { subjects = (r && r.ok) ? r.data.list : []; });
+  function findSubject(name) { return subjects.filter(function (s) { return s.name === name; })[0]; }
+
+  document.getElementById('btnImport').addEventListener('click', function () {
+    var lines = (document.getElementById('txt').value || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) { UI.toast('请填写导入内容', 'warning'); return; }
+    var ok = 0, fail = 0, msgs = [];
+    var chain = Promise.resolve();
+    lines.forEach(function (line) {
+      chain = chain.then(function () {
+        var parts = line.split(',');
+        var name = (parts[0] || '').trim(), amount = (parts[1] || '').trim(), remark = (parts.slice(2).join(',') || '').trim();
+        var subj = findSubject(name);
+        if (!subj || amount === '') { fail++; msgs.push('✗ ' + line + '（科目不存在或金额为空）'); return; }
+        return Api.post('/api/finance/expenses', { period: fPeriod.value, subjectId: subj.id, subjectName: subj.name, amount: amount, alloc: '', remark: remark }).then(function (res) {
+          if (res && res.ok) { ok++; msgs.push('✓ ' + line); } else { fail++; msgs.push('✗ ' + line + '（' + ((res && res.message) || '失败') + '）'); }
+        });
+      });
+    });
+    chain.then(function () {
+      document.getElementById('result').innerHTML = '<div class="card" style="background:var(--color-surface-2)"><div style="margin-bottom:8px">导入完成：成功 ' + ok + ' 条，失败 ' + fail + ' 条</div>' +
+        msgs.map(function (m) { return '<div style="font-family:var(--font-num);font-size:12px;color:' + (m[0] === '✓' ? 'var(--color-success)' : 'var(--color-danger)') + '">' + esc(m) + '</div>'; }).join('') + '</div>';
+      UI.toast('导入完成：成功 ' + ok + ' 条', ok ? 'success' : 'danger');
+    });
+  });
+})();
+</script>
+</body>
+</html>

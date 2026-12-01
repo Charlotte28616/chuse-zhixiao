@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>报名收费 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="registration">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>报名收费</h2>
+          <div class="sub">报名 → 自动建档 / 入班（同科目关旧班、跨科目并读）→ 收据 / 转班 / 退费</div>
+        </div>
+        <button class="btn btn-primary" id="btnNew">+ 新建报名</button>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="crud-bar">
+          <select id="fStatus" class="select" style="max-width:150px">
+            <option value="">全部状态</option><option value="confirmed">已确认</option><option value="refunded">已退费</option>
+          </select>
+          <select id="fSubject" class="select" style="max-width:150px">
+            <option value="">全部科目</option>
+          </select>
+          <input id="fKw" class="input crud-search" placeholder="学员 / 单号">
+          <button class="btn" id="btnSearch">查询</button>
+          <span style="flex:1"></span>
+          <span id="stat" style="color:var(--color-text-3);font-size:13px"></span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr>
+            <th>报名单号</th><th>学员</th><th>科目</th><th>班级</th>
+            <th class="num">实收</th><th class="num">课时</th><th>状态</th><th>报名日期</th><th>收据号</th>
+            <th style="width:210px">操作</th>
+          </tr></thead>
+          <tbody id="tbody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="business.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var lastList = [];
+      var classes = [];
+      var tbody = document.getElementById('tbody');
+      var fStatus = document.getElementById('fStatus');
+      var fSubject = document.getElementById('fSubject');
+      var fKw = document.getElementById('fKw');
+      var stat = document.getElementById('stat');
+
+      // 科目下拉
+      Dict.options('subject').forEach(function (o) {
+        var opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.label; fSubject.appendChild(opt);
+      });
+
+      function loadClasses() {
+        return Api.get('/api/classes').then(function (r) {
+          classes = (r && r.ok) ? r.data.list : [];
+          return classes;
+        });
+      }
+      function clsName(code) { var c = classes.filter(function (x) { return x.code === code; })[0]; return c ? c.name : code; }
+
+      function money(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+      function render() {
+        var status = fStatus.value, subject = fSubject.value;
+        var list = lastList.filter(function (r) {
+          if (status && r.status !== status) return false;
+          if (subject && r.subject !== subject) return false;
+          return true;
+        });
+        stat.textContent = '共 ' + lastList.length + ' 单，已确认 ' + lastList.filter(function (r) { return r.status === 'confirmed'; }).length + '，已退费 ' + lastList.filter(function (r) { return r.status === 'refunded'; }).length;
+        if (!list.length) { tbody.innerHTML = '<tr><td colspan="10" class="empty">暂无数据</td></tr>'; return; }
+        tbody.innerHTML = list.map(function (r) {
+          var stTag = r.status === 'refunded' ? '<span class="tag tag-danger">已退费</span>' : '<span class="tag tag-success">已确认</span>';
+          var ops = r.status === 'refunded'
+            ? '<span style="color:var(--color-text-3)">已退费 ¥' + (r.refund ? r.refund.amount : '') + '</span>'
+            : '<button class="btn btn-sm" data-act="receipt" data-id="' + esc(r.id) + '">收据</button> ' +
+              '<button class="btn btn-sm" data-act="transfer" data-id="' + esc(r.id) + '">转班</button> ' +
+              '<button class="btn btn-sm btn-danger" data-act="refund" data-id="' + esc(r.id) + '">退费</button>';
+          return '<tr data-id="' + esc(r.id) + '">' +
+            '<td><a href="registration-detail.html?id=' + encodeURIComponent(r.id) + '">' + esc(r.id) + '</a></td><td>' + esc(r.studentName) + '</td>' +
+            '<td>' + esc(Dict.label('subject', r.subject)) + '</td><td>' + esc(clsName(r.classCode)) + '</td>' +
+            '<td class="num">' + money(r.actualFee) + '</td><td class="num">' + esc(r.hours) + '</td>' +
+            '<td>' + stTag + '</td><td>' + esc(r.joinDate || '') + '</td><td>' + esc(r.receiptNo || '—') + '</td>' +
+            '<td>' + ops + '</td></tr>';
+        }).join('');
+      }
+      function load() {
+        tbody.innerHTML = '<tr><td colspan="10" class="empty">加载中…</td></tr>';
+        Api.get('/api/registrations', { keyword: fKw.value || '' }).then(function (r) {
+          if (r && r.ok) { lastList = r.data.list; render(); }
+          else { tbody.innerHTML = '<tr><td colspan="10" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); }
+        });
+      }
+
+      function fieldVal(panel, key) { var el = panel.querySelector('#f_' + key); return el ? el.value : ''; }
+      function openNew() {
+        loadClasses().then(function () {
+          var classOpts = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '（' + esc(Dict.label('subject', c.subject)) + '）</option>'; }).join('');
+          var subjectOpts = Dict.options('subject').map(function (o) { return '<option value="' + o.value + '">' + o.label + '</option>'; }).join('');
+          var body = '<div class="form-2col">' +
+            '<div class="field"><label>学员姓名 <span class="req">*</span></label><input class="input" id="f_studentName"></div>' +
+            '<div class="field"><label>家长电话 <span class="req">*</span></label><input class="input" id="f_parentPhone"></div>' +
+            '<div class="field"><label>科目 <span class="req">*</span></label><select class="select" id="f_subject">' + subjectOpts + '</select></div>' +
+            '<div class="field"><label>班级 <span class="req">*</span></label><select class="select" id="f_classCode">' + classOpts + '</select></div>' +
+            '<div class="field"><label>招生老师</label><input class="input" id="f_recruitTeacher"></div>' +
+            '<div class="field"><label>报名日期</label><input class="input" id="f_joinDate" type="date" value="' + Business.today() + '"></div>' +
+            '<div class="field"><label>原价</label><input class="input" id="f_originalFee" type="number" value="1380"></div>' +
+            '<div class="field"><label>实收</label><input class="input" id="f_actualFee" type="number" value="1230"></div>' +
+            '<div class="field"><label>课时</label><input class="input" id="f_hours" type="number" value="13"></div>' +
+            '<div class="field"><label>家长姓名</label><input class="input" id="f_parentName"></div>' +
+            '</div>';
+          UI.drawer({
+            title: '新建报名 · 初色智校', bodyHTML: body, okText: '提交报名',
+            onOk: function (close, panel) {
+              var data = {
+                studentName: fieldVal(panel, 'studentName'), parentPhone: fieldVal(panel, 'parentPhone'),
+                subject: fieldVal(panel, 'subject'), classCode: fieldVal(panel, 'classCode'),
+                recruitTeacher: fieldVal(panel, 'recruitTeacher'), joinDate: fieldVal(panel, 'joinDate'),
+                originalFee: fieldVal(panel, 'originalFee'), actualFee: fieldVal(panel, 'actualFee'),
+                hours: fieldVal(panel, 'hours'), parentName: fieldVal(panel, 'parentName')
+              };
+              if (!data.studentName || !data.parentPhone) { UI.toast('请填写学员姓名和家长电话', 'warning'); return; }
+              Api.post('/api/registrations', data).then(function (r) {
+                if (r && r.ok) { close(); UI.toast('报名成功：' + r.data.id, 'success'); load(); }
+                else UI.toast((r && r.message) || '报名失败', 'danger');
+              });
+            }
+          });
+        });
+      }
+
+      function openReceipt(id) {
+        Api.post('/api/registrations/' + id + '/receipt').then(function (r) {
+          if (r && r.ok) {
+            var reg = r.data.reg;
+            UI.drawer({
+              title: '缴费收据', okText: '关闭',
+              bodyHTML: '<div style="text-align:center;font-family:var(--font-num);line-height:2">' +
+                '<div style="font-family:var(--font-title);font-size:18px;margin-bottom:8px">初色艺术 · 缴费收据</div>' +
+                '<div>收据编号：<b>' + esc(r.data.receiptNo) + '</b></div>' +
+                '<div>学员：' + esc(reg.studentName) + '　科目：' + esc(Dict.label('subject', reg.subject)) + '</div>' +
+                '<div>实收：¥' + Number(reg.actualFee || 0).toLocaleString('zh-CN') + '　课时：' + esc(reg.hours) + '</div>' +
+                '<div>经办：' + esc(reg.operator || '') + '</div></div>',
+              onOk: function (close) { close(); load(); }
+            });
+          } else UI.toast((r && r.message) || '开具失败', 'danger');
+        });
+      }
+
+      function openRefund(id) {
+        Api.get('/api/registrations/' + id + '/refund-preview').then(function (r) {
+          if (!r || !r.ok) { UI.toast((r && r.message) || '获取退款预览失败', 'danger'); return; }
+          var pv = r.data;
+          var reasonOpts = Dict.options('refundReason').map(function (o) { return '<option value="' + o.value + '">' + o.label + '</option>'; }).join('');
+          var body = '<div class="card" style="background:var(--color-surface-2);margin-bottom:14px">' +
+            '<div style="display:flex;justify-content:space-between"><span>单价（实收÷实缴课时）</span><b>¥' + pv.price + '</b></div>' +
+            '<div style="display:flex;justify-content:space-between"><span>已消课时</span><b>' + pv.usedLessons + ' 节 / ¥' + pv.usedFee + '</b></div>' +
+            '<div style="display:flex;justify-content:space-between;color:var(--color-danger)"><span>可退金额</span><b>¥' + pv.refundable + '</b></div></div>' +
+            '<div class="field"><label>退款原因</label><select class="select" id="f_reason">' + reasonOpts + '</select></div>' +
+            '<div class="field"><label>退班（同时结束该班在读）</label><select class="select" id="f_exitClass"><option value="1">是，退班</option><option value="0">否，仅退费</option></select></div>' +
+            '<div class="field"><label>备注（手改金额时必填）</label><input class="input" id="f_remark"></div>';
+          UI.drawer({
+            title: '办理退费', bodyHTML: body, okText: '确认退费',
+            onOk: function (close, panel) {
+              var data = { reason: fieldVal(panel, 'reason'), exitClass: fieldVal(panel, 'exitClass') === '1', remark: fieldVal(panel, 'remark') };
+              Api.post('/api/registrations/' + id + '/refund', data).then(function (r2) {
+                if (r2 && r2.ok) { close(); UI.toast('退费完成：¥' + r2.data.refund.amount, 'success'); load(); }
+                else UI.toast((r2 && r2.message) || '退费失败', 'danger');
+              });
+            }
+          });
+        });
+      }
+
+      function openTransfer(id) {
+        var reg = lastList.filter(function (x) { return String(x.id) === id; })[0];
+        if (!reg) return;
+        loadClasses().then(function () {
+          var targets = classes.filter(function (c) { return c.subject === reg.subject && c.code !== reg.classCode; });
+          if (!targets.length) { UI.toast('暂无同学科的其他班级可转入', 'warning'); return; }
+          var toOpts = targets.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+          var body = '<div class="field"><label>学员</label><input class="input" value="' + esc(reg.studentName) + '" disabled></div>' +
+            '<div class="field"><label>原班</label><input class="input" value="' + esc(clsName(reg.classCode)) + '" disabled></div>' +
+            '<div class="field"><label>目标班（同科目）</label><select class="select" id="f_to">' + toOpts + '</select></div>' +
+            '<div class="field"><label>生效日期</label><input class="input" id="f_eff" type="date" value="' + Business.today() + '"></div>';
+          UI.drawer({
+            title: '办理转班', bodyHTML: body, okText: '确认转班',
+            onOk: function (close, panel) {
+              var data = { studentId: reg.studentId, fromClassCode: reg.classCode, toClassCode: fieldVal(panel, 'to'), effectiveDate: fieldVal(panel, 'eff') };
+              Api.post('/api/transfers', data).then(function (r2) {
+                if (r2 && r2.ok) { close(); UI.toast('转班已生效', 'success'); load(); }
+                else UI.toast((r2 && r2.message) || '转班失败', 'danger');
+              });
+            }
+          });
+        });
+      }
+
+      document.getElementById('btnNew').addEventListener('click', openNew);
+      document.getElementById('btnSearch').addEventListener('click', load);
+      fStatus.addEventListener('change', render);
+      fSubject.addEventListener('change', render);
+      tbody.addEventListener('click', function (e) {
+        var act = e.target.getAttribute('data-act'); if (!act) return;
+        var id = e.target.getAttribute('data-id');
+        if (act === 'receipt') openReceipt(id);
+        else if (act === 'refund') openRefund(id);
+        else if (act === 'transfer') openTransfer(id);
+      });
+
+      loadClasses().then(load);
+    })();
+  </script>
+</body>
+</html>

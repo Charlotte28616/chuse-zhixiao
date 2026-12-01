@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标准舞蹈动作库 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+<body data-page="ai-action-library">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>标准舞蹈动作库<span class="ai-demo-badge">演示数据</span></h2><div class="sub">教师录入标准动作，作为 AI 评价参考依据</div></div>
+      <button class="btn btn-primary" id="btnNew">+ 新建动作</button>
+    </div>
+    <div class="card" style="margin-bottom:16px"><div class="toolbar" style="margin:0">
+      <input class="input crud-search" id="kw" placeholder="搜索动作名称 / 舞种" style="max-width:280px">
+      <button class="btn" id="btnSearch">查询</button>
+    </div></div>
+    <div class="action-grid" id="grid"><div class="empty" style="grid-column:1/-1">加载中…</div></div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var grid = document.getElementById('grid');
+  var actions = [];
+  function fld(label, id, val) { return '<div class="field"><label>' + esc(label) + '</label><input class="input" id="' + id + '" value="' + esc(val == null ? '' : val) + '"></div>'; }
+  function fldN(label, id, val) { return '<div class="field"><label>' + esc(label) + '</label><input class="input" type="number" step="0.05" id="' + id + '" value="' + esc(val == null ? '' : val) + '"></div>'; }
+
+  function render() {
+    var kw = (document.getElementById('kw').value || '').trim();
+    var list = actions.filter(function (a) { return !kw || a.name.indexOf(kw) >= 0 || String(Dict.label('subject', a.dance)).indexOf(kw) >= 0; });
+    if (!list.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">暂无标准动作</div>'; return; }
+    grid.innerHTML = list.map(function (a, i) {
+      var cover = 'action-cover' + (i % 3 === 1 ? ' c2' : (i % 3 === 2 ? ' c3' : ''));
+      return '<div class="action-card"><div class="' + cover + '">示范封面</div><div class="action-body">' +
+        '<div class="action-name">' + esc(a.name) + '</div>' +
+        '<div class="action-meta">' + esc(Dict.label('subject', a.dance)) + ' · ' + esc(a.difficulty) + ' · 使用 ' + (a.usageCount || 0) + ' 次</div>' +
+        '</div><div class="action-foot">' +
+        '<button class="btn btn-sm" data-act="preview" data-id="' + esc(a.id) + '">预览</button>' +
+        '<button class="btn btn-sm" data-act="edit" data-id="' + esc(a.id) + '">编辑</button>' +
+        '<button class="btn btn-sm btn-danger" data-act="del" data-id="' + esc(a.id) + '">删除</button></div></div>';
+    }).join('');
+  }
+  function load() { AiApi.getStandardActions().then(function (r) { actions = r.data || []; render(); }); }
+
+  function openForm(a) {
+    a = a || {};
+    var subj = Dict.options('subject').map(function (o) { return '<option value="' + o.value + '"' + (o.value === a.dance ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('');
+    var diff = ['初级', '中级', '高级'].map(function (d) { return '<option' + (d === a.difficulty ? ' selected' : '') + '>' + d + '</option>'; }).join('');
+    var w = a.weights || { arm: .25, leg: .25, torso: .25, foot: .25 };
+    var sw = a.scoreWeights || { posture: .25, rhythm: .25, flow: .25, completion: .25 };
+    var body = '<div class="form-2col">' +
+      fld('动作名称 *', 'f_name', a.name) +
+      '<div class="field"><label>舞种</label><select class="select" id="f_dance">' + subj + '</select></div>' +
+      '<div class="field"><label>难度</label><select class="select" id="f_diff">' + diff + '</select></div>' +
+      fld('动作说明', 'f_desc', a.desc) +
+      '<div class="field"><label>示范视频</label><input class="input" type="file" id="f_video" accept="video/*"></div>' +
+      '<div class="field full"><label>动作封面</label><input class="input" type="file" id="f_cover" accept="image/*"></div>' +
+      '</div>' +
+      '<div class="chart-title" style="margin-top:4px">部位重要度权重（0-1）</div><div class="form-2col">' +
+      fldN('手臂', 'f_w_arm', w.arm) + fldN('腿部', 'f_w_leg', w.leg) + fldN('躯干', 'f_w_torso', w.torso) + fldN('足部', 'f_w_foot', w.foot) + '</div>' +
+      '<div class="chart-title" style="margin-top:4px">评分权重（0-1）</div><div class="form-2col">' +
+      fldN('姿态准确度', 'f_s_posture', sw.posture) + fldN('节奏准确度', 'f_s_rhythm', sw.rhythm) + fldN('动作连贯性', 'f_s_flow', sw.flow) + fldN('动作完成度', 'f_s_completion', sw.completion) + '</div>' +
+      fld('关键时间点（如 0s:起势,4s:云手）', 'f_keys', a.keys);
+    UI.drawer({
+      title: (a.id ? '编辑' : '新建') + ' · 标准动作', bodyHTML: body, okText: '保存',
+      onOk: function (close, panel) {
+        var q = function (s) { return panel.querySelector(s); };
+        var o = {
+          id: a.id, name: q('#f_name').value, dance: q('#f_dance').value, difficulty: q('#f_diff').value, desc: q('#f_desc').value,
+          weights: { arm: +q('#f_w_arm').value, leg: +q('#f_w_leg').value, torso: +q('#f_w_torso').value, foot: +q('#f_w_foot').value },
+          scoreWeights: { posture: +q('#f_s_posture').value, rhythm: +q('#f_s_rhythm').value, flow: +q('#f_s_flow').value, completion: +q('#f_s_completion').value },
+          keys: q('#f_keys').value
+        };
+        if (!o.name) { UI.toast('请填写动作名称', 'warning'); return; }
+        AiApi.saveStandardAction(o).then(function (r) { if (r && r.ok) { close(); UI.toast('已保存（演示数据）', 'success'); load(); } });
+      }
+    });
+  }
+  function preview(a) {
+    var w = a.weights || {};
+    var body = '<div style="display:flex;gap:16px;align-items:center">' +
+      '<div style="width:160px;height:200px;background:#1a1512;border-radius:12px;position:relative;overflow:hidden"><div style="position:absolute;inset:0" id="pvSkel"></div></div>' +
+      '<div><div style="font-size:16px;font-weight:700">' + esc(a.name) + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(Dict.label('subject', a.dance)) + ' · ' + esc(a.difficulty) + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px">手臂 ' + (w.arm || 0) + ' · 腿 ' + (w.leg || 0) + ' · 躯干 ' + (w.torso || 0) + ' · 足 ' + (w.foot || 0) + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:8px">标准骨骼识别结果示意</div></div></div>';
+    var d = UI.drawer({ title: '预览 · ' + a.name, bodyHTML: body, okText: '关闭', onOk: function (close) { close(); } });
+    setTimeout(function () { var el = document.getElementById('pvSkel'); if (el) el.innerHTML = AiViz.skeleton(window.AI_DATA.teacherPose, { color: '#39d98a' }); }, 50);
+  }
+
+  grid.addEventListener('click', function (e) {
+    var act = e.target.getAttribute('data-act'); if (!act) return;
+    var id = e.target.getAttribute('data-id');
+    var a = actions.filter(function (x) { return x.id === id; })[0];
+    if (act === 'edit') openForm(a);
+    else if (act === 'preview') preview(a);
+    else if (act === 'del') UI.confirm('确认删除该标准动作？', function () {
+      AiApi.deleteStandardAction(id).then(function (r) { if (r && r.ok) { UI.toast('已删除', 'success'); load(); } });
+    });
+  });
+  document.getElementById('btnNew').addEventListener('click', function () { openForm(null); });
+  document.getElementById('btnSearch').addEventListener('click', render);
+  document.getElementById('kw').addEventListener('keyup', function (e) { if (e.key === 'Enter') render(); });
+  load();
+})();
+</script>
+</body>
+</html>

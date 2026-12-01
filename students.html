@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学员档案 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="students">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>学员档案</h2>
+          <div class="sub">学员基本信息与家长关联 · 需「学员档案」权限</div>
+        </div>
+      </div>
+      <div id="crud-main"></div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    UI.crud({
+      title: '学员', perm: 'students', endpoint: '/api/students', newLabel: '新建学员',
+      columns: [
+        { key: 'code', label: '学号' },
+        { key: 'name', label: '姓名' },
+        { key: 'gender', label: '性别', type: 'dict:gender' },
+        { key: 'subject', label: '主科目', type: 'dict:subject' },
+        { key: 'parentName', label: '家长' },
+        { key: 'phone', label: '联系电话' },
+        { key: 'status', label: '状态', type: 'dict:studentStatus' }
+      ],
+      fields: [
+        { key: 'code', label: '学号', required: true },
+        { key: 'name', label: '姓名', required: true },
+        { key: 'gender', label: '性别', type: 'select', dict: 'gender' },
+        { key: 'subject', label: '主科目', type: 'select', dict: 'subject' },
+        { key: 'parentName', label: '家长姓名' },
+        { key: 'phone', label: '联系电话' },
+        { key: 'status', label: '状态', type: 'select', dict: 'studentStatus' }
+      ]
+    });
+  </script>
+</body>
+</html>

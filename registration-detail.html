@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>报名详情 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="registration">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>报名详情</h2><div class="sub" id="sub">收费明细 · 课时余额 · 收据 / 转班 / 退费</div></div>
+      <a class="btn" href="registration.html">返回列表</a>
+    </div>
+    <div id="main"><div class="card"><div class="empty">加载中…</div></div></div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  function q(name) { var m = location.search.match(new RegExp('[?&]' + name + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  var id = q('id');
+  var main = document.getElementById('main');
+  if (!id) { main.innerHTML = '<div class="card"><div class="empty">缺少报名单号</div></div>'; return; }
+  var classes = [], reg = null;
+  function clsName(code) { var c = classes.filter(function (x) { return x.code === code || String(x.id) === String(code); })[0]; return c ? c.name : code; }
+  function money(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+  function row(k, v, isHtml) { return '<dt>' + esc(k) + '</dt><dd>' + (isHtml ? v : esc(v == null || v === '' ? '—' : v)) + '</dd>'; }
+
+  function render() {
+    var stTag = reg.status === 'refunded' ? '<span class="tag tag-danger">已退费</span>' : '<span class="tag tag-success">已确认</span>';
+    var price = reg.hours ? money(Business.round2(reg.actualFee / reg.hours)) : '—';
+    main.innerHTML =
+      '<div class="grid-2">' +
+        '<div class="card"><div class="card-title">报名信息</div><dl class="kv-list">' +
+          row('报名单号', reg.id) + row('学员', reg.studentName) + row('家长电话', reg.parentPhone) +
+          row('科目', Dict.label('subject', reg.subject)) + row('班级', clsName(reg.classCode)) +
+          row('招生老师', reg.recruitTeacher) + row('报名日期', reg.joinDate) + row('状态', stTag, true) +
+        '</dl></div>' +
+        '<div class="card"><div class="card-title">收费明细</div><dl class="kv-list">' +
+          row('原价', money(reg.originalFee)) + row('实收', money(reg.actualFee)) + row('课时', reg.hours) +
+          row('单价（实收÷课时）', price) + row('收据号', reg.receiptNo || '未开具') + row('经办', reg.operator) +
+        '</dl><div class="toolbar" style="margin-top:16px">' +
+          '<button class="btn btn-sm" id="btnReceipt">开具收据</button>' +
+          '<button class="btn btn-sm" id="btnTransfer">转班</button>' +
+          (reg.status !== 'refunded' ? '<button class="btn btn-sm btn-danger" id="btnRefund">退费</button>' : '') +
+        '</div></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-title">课时余额（由考勤派生，不另存）</div><div class="grid-3">' +
+        '<div class="stat-block"><div class="s-label">已缴课时</div><div class="s-val" id="k-paid">—</div></div>' +
+        '<div class="stat-block"><div class="s-label">已消课时</div><div class="s-val" id="k-used">—</div></div>' +
+        '<div class="stat-block"><div class="s-label">剩余课时</div><div class="s-val" id="k-bal">—</div></div>' +
+      '</div></div>';
+    bind();
+    Api.get('/api/students/' + reg.studentId + '/balance').then(function (r) {
+      if (r && r.ok) {
+        document.getElementById('k-paid').textContent = r.data.paid;
+        document.getElementById('k-used').textContent = r.data.consumed;
+        document.getElementById('k-bal').textContent = r.data.balance;
+      }
+    });
+  }
+
+  function openRefund() {
+    Api.get('/api/registrations/' + id + '/refund-preview').then(function (r) {
+      if (!r || !r.ok) { UI.toast((r && r.message) || '获取退款预览失败', 'danger'); return; }
+      var pv = r.data;
+      var reasonOpts = Dict.options('refundReason').map(function (o) { return '<option value="' + o.value + '">' + o.label + '</option>'; }).join('');
+      var body = '<div class="card" style="background:var(--color-surface-2);margin-bottom:14px">' +
+        '<div style="display:flex;justify-content:space-between"><span>单价</span><b>' + '¥' + pv.price + '</b></div>' +
+        '<div style="display:flex;justify-content:space-between"><span>已消课时</span><b>' + pv.usedLessons + ' 节 / ¥' + pv.usedFee + '</b></div>' +
+        '<div style="display:flex;justify-content:space-between;color:var(--color-danger)"><span>可退金额</span><b>¥' + pv.refundable + '</b></div></div>' +
+        '<div class="field"><label>退款原因</label><select class="select" id="f_reason">' + reasonOpts + '</select></div>' +
+        '<div class="field"><label>退班（同时结束该班在读）</label><select class="select" id="f_exit"><option value="1">是，退班</option><option value="0">否，仅退费</option></select></div>' +
+        '<div class="field"><label>备注（手改金额时必填）</label><input class="input" id="f_remark"></div>';
+      UI.drawer({
+        title: '办理退费', bodyHTML: body, okText: '确认退费',
+        onOk: function (close, panel) {
+          var data = { reason: panel.querySelector('#f_reason').value, exitClass: panel.querySelector('#f_exit').value === '1', remark: panel.querySelector('#f_remark').value };
+          Api.post('/api/registrations/' + id + '/refund', data).then(function (r2) {
+            if (r2 && r2.ok) { close(); UI.toast('退费完成：¥' + r2.data.refund.amount, 'success'); load(); }
+            else UI.toast((r2 && r2.message) || '退费失败', 'danger');
+          });
+        }
+      });
+    });
+  }
+  function bind() {
+    var br = document.getElementById('btnReceipt'); if (br) br.addEventListener('click', function () { location.href = 'registration-receipt.html?id=' + encodeURIComponent(id); });
+    var bt = document.getElementById('btnTransfer'); if (bt) bt.addEventListener('click', function () { location.href = 'transfer-new.html'; });
+    var bf = document.getElementById('btnRefund'); if (bf) bf.addEventListener('click', openRefund);
+  }
+  function load() {
+    Api.get('/api/registrations/' + id).then(function (r) {
+      if (!r || !r.ok) { main.innerHTML = '<div class="card"><div class="empty">' + esc((r && r.message) || '报名单不存在') + '</div></div>'; return; }
+      reg = r.data; document.getElementById('sub').textContent = reg.id + ' · ' + reg.studentName; render();
+    });
+  }
+  Api.get('/api/classes').then(function (r) { classes = (r && r.ok) ? r.data.list : []; load(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考勤课消 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="attendances">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>考勤课消</h2>
+          <div class="sub">整班点名 / 单人 / 补录 · 扣课时由考勤派生 · 可撤销</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="crud-bar">
+          <select id="fClass" class="select" style="max-width:220px"></select>
+          <input id="fDate" type="date" class="input" style="max-width:170px">
+          <button class="btn" id="btnRoster">载入名册</button>
+          <span style="flex:1"></span>
+          <span id="rate" style="color:var(--color-text-2);font-size:13px"></span>
+        </div>
+        <div id="rosterWrap"><div class="empty">选择班级与日期后，载入在读名册</div></div>
+        <div style="margin-top:12px"><button class="btn btn-primary" id="btnSubmit" style="display:none">提交整班考勤</button></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">考勤记录</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>学员</th><th>班级</th><th>日期</th><th>状态</th><th class="num">扣课时</th><th>批次</th><th style="width:90px">操作</th></tr></thead>
+            <tbody id="attBody"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="business.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var fClass = document.getElementById('fClass');
+      var fDate = document.getElementById('fDate');
+      var rosterWrap = document.getElementById('rosterWrap');
+      var btnSubmit = document.getElementById('btnSubmit');
+      var attBody = document.getElementById('attBody');
+      var rateEl = document.getElementById('rate');
+      var classes = [];
+      var rosterList = [];
+
+      fDate.value = Business.today();
+
+      var STATUS = [{ value: 'present', label: '正常' }, { value: 'leave', label: '请假' }, { value: 'absent', label: '缺课' }];
+      function statusTag(s) {
+        var map = { present: ['正常', 'tag-success'], leave: ['请假', 'tag-info'], absent: ['缺课', 'tag-warning'], makeup: ['补课', 'tag-success'] };
+        var m = map[s] || [s, 'tag-muted'];
+        return '<span class="tag ' + m[1] + '">' + m[0] + '</span>';
+      }
+
+      function loadClasses() {
+        return Api.get('/api/classes').then(function (r) {
+          classes = (r && r.ok) ? r.data.list : [];
+          fClass.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+          return classes;
+        });
+      }
+
+      function loadRoster() {
+        var code = fClass.value; if (!code) return;
+        rosterWrap.innerHTML = '<div class="empty">加载中…</div>';
+        Api.get('/api/classes/' + code + '/roster', { date: fDate.value }).then(function (r) {
+          if (!r || !r.ok) { rosterWrap.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+          rosterList = r.data.list;
+          if (!rosterList.length) { rosterWrap.innerHTML = '<div class="empty">该日无在读学员</div>'; btnSubmit.style.display = 'none'; return; }
+          var rows = rosterList.map(function (s) {
+            var opts = STATUS.map(function (o) { return '<option value="' + o.value + '">' + o.label + '</option>'; }).join('');
+            return '<tr data-sid="' + esc(s.id) + '"><td>' + esc(s.name) + '</td><td>' + esc(s.code) + '</td>' +
+              '<td><select class="select att-status" style="max-width:110px">' + opts + '</select></td></tr>';
+          }).join('');
+          rosterWrap.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>学员</th><th>学号</th><th>考勤状态</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+          btnSubmit.style.display = '';
+        });
+      }
+
+      function submitBatch() {
+        var code = fClass.value;
+        var records = [];
+        rosterWrap.querySelectorAll('tr[data-sid]').forEach(function (tr) {
+          var sid = tr.getAttribute('data-sid');
+          var sel = tr.querySelector('.att-status');
+          records.push({ studentId: sid, status: sel ? sel.value : 'present' });
+        });
+        if (!records.length) { UI.toast('无可提交的名册', 'warning'); return; }
+        Api.post('/api/attendances/batch', { classCode: code, date: fDate.value, records: records }).then(function (r) {
+          if (r && r.ok) { UI.toast('已提交 ' + r.data.length + ' 条考勤', 'success'); loadRecords(); loadRate(); }
+          else UI.toast((r && r.message) || '提交失败', 'danger');
+        });
+      }
+
+      function loadRecords() {
+        Api.get('/api/attendances').then(function (r) {
+          if (!r || !r.ok) { attBody.innerHTML = '<tr><td colspan="7" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; return; }
+          var list = r.data.list;
+          if (!list.length) { attBody.innerHTML = '<tr><td colspan="7" class="empty">暂无数据</td></tr>'; return; }
+          attBody.innerHTML = list.map(function (a) {
+            var op = a.revoked ? '<span style="color:var(--color-text-3)">已撤销</span>' : '<button class="btn btn-sm" data-act="revoke" data-id="' + esc(a.id) + '">撤销</button>';
+            return '<tr><td>' + esc(a.studentName) + '</td><td>' + esc(a.classCode) + '</td><td>' + esc(a.date) + '</td>' +
+              '<td>' + statusTag(a.status) + '</td><td class="num">' + esc(a.deductLessons) + '</td><td>' + esc(a.batchId || '') + '</td><td>' + op + '</td></tr>';
+          }).join('');
+        });
+      }
+
+      function loadRate() {
+        Api.get('/api/attendance-rate', { classCode: fClass.value || '' }).then(function (r) {
+          if (r && r.ok) rateEl.textContent = '出勤率：' + r.data.rate + '%（实到 ' + r.data.actual + ' / 应到 ' + r.data.should + '）';
+        });
+      }
+
+      document.getElementById('btnRoster').addEventListener('click', loadRoster);
+      btnSubmit.addEventListener('click', submitBatch);
+      attBody.addEventListener('click', function (e) {
+        if (e.target.getAttribute('data-act') !== 'revoke') return;
+        var id = e.target.getAttribute('data-id');
+        UI.confirm('确认撤销该条考勤？撤销后对应课时与积分将回退。', function () {
+          Api.post('/api/attendances/' + id + '/revoke', {}).then(function (r) {
+            if (r && r.ok) { UI.toast('已撤销', 'success'); loadRecords(); loadRate(); }
+            else UI.toast((r && r.message) || '撤销失败', 'danger');
+          });
+        });
+      });
+
+      loadClasses().then(function () { loadRecords(); loadRate(); });
+    })();
+  </script>
+</body>
+</html>

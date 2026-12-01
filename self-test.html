@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>系统自检 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="self-test">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>系统自检</h2>
+          <div class="sub">公共组件 / 字典 / Org 读写回环 / 导航品牌联动 / 写链路</div>
+        </div>
+        <button class="btn btn-sm" id="rerun">重新自检</button>
+      </div>
+
+      <div id="summary" class="st-summary">
+        <div><div class="st-big">—</div><div>等待运行</div></div>
+      </div>
+
+      <div class="card">
+        <div id="list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    (function () {
+      var results = [];
+
+      function add(name, pass, detail) { results.push({ name: name, pass: !!pass, detail: detail || '' }); }
+      function bgColor() { try { return getComputedStyle(document.body).backgroundColor; } catch (e) { return ''; } }
+      function parseRGB(s) { var m = String(s).match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/); return m ? [+m[1], +m[2], +m[3]] : null; }
+
+      function render() {
+        var pass = results.filter(function (r) { return r.pass; }).length;
+        var total = results.length;
+        var ok = total > 0 && pass === total;
+        var sum = document.getElementById('summary');
+        sum.className = 'st-summary ' + (ok ? 'pass' : 'fail');
+        sum.innerHTML =
+          '<div><div class="st-big">' + (ok ? '全部通过 ✓' : (pass + ' / ' + total + ' 通过')) + '</div>' +
+          '<div>' + (ok ? 'M0 公共层自检全部通过' : '存在失败项，请查看明细') + '</div></div>' +
+          '<div class="st-big">' + pass + ' / ' + total + '</div>';
+
+        var html = '';
+        for (var i = 0; i < results.length; i++) {
+          var r = results[i];
+          html += '<div class="st-item ' + (r.pass ? 'st-pass' : 'st-fail') + '">' +
+                    '<div class="st-badge">' + (r.pass ? '✓' : '✗') + '</div>' +
+                    '<div><div class="st-name">' + r.name + '</div>' +
+                    '<div class="st-detail">' + r.detail + '</div></div>' +
+                  '</div>';
+        }
+        document.getElementById('list').innerHTML = html;
+      }
+
+      async function run() {
+        results = [];
+
+        // 1 设计系统
+        var bg = bgColor();
+        var rgb = parseRGB(bg);
+        var okBg = !!rgb && rgb[0] === 245 && rgb[1] === 241 && rgb[2] === 234;
+        add('设计系统 common.css 已加载', okBg, 'body 背景 = ' + bg);
+
+        // 2 公共组件：侧栏注入
+        var nav = document.getElementById('app-nav');
+        add('公共组件 侧栏已注入', nav && nav.children.length > 0,
+          nav ? ('侧栏子节点 ' + nav.children.length) : '无 #app-nav');
+
+        // 3 品牌区渲染
+        var brand = document.querySelector('#app-nav .brand-name');
+        add('品牌区渲染', !!brand && !!brand.textContent.trim(),
+          brand ? ('品牌 = ' + brand.textContent) : '无 .brand-name');
+
+        // 4 字典
+        var subj = window.Dict ? Dict.options('subject') : [];
+        var okDict = subj.length > 0 && subj[0].value !== undefined && subj[0].label !== undefined;
+        add('字典 subject 可用', okDict, '科目数 = ' + subj.length);
+
+        // 5 Org 读写回环
+        var before = Org.get().orgName;
+        Org.set({ orgName: '__自检企业__' });
+        var mid = Org.get().orgName;
+        Org.set({ orgName: before });
+        add('Org 读写回环', mid === '__自检企业__', '写后读 = ' + mid);
+
+        // 6 导航品牌联动
+        var brandNow = document.querySelector('#app-nav .brand-name');
+        var brandSub = document.querySelector('#app-nav .brand-sub');
+        var brandTxt = brandNow ? brandNow.textContent.trim() : '';
+        var subTxt = brandSub ? brandSub.textContent : '';
+        add('导航品牌联动', brandTxt === '初色智校' && subTxt.indexOf(Org.get().orgName) !== -1,
+          'brand = ' + brandTxt + ' / sub = ' + subTxt);
+
+        // 7 写链路回环
+        var r1 = await Api.get('/api/self-test/ping');
+        var c0 = (r1 && r1.ok) ? r1.data.count : NaN;
+        var r2 = await Api.post('/api/self-test/ping');
+        var c1 = (r2 && r2.ok) ? r2.data.count : NaN;
+        add('API 写链路回环', c1 === c0 + 1, '前 = ' + c0 + ' / 后 = ' + c1);
+
+        // 8 健康检查
+        var h = await Api.get('/api/health');
+        add('健康检查 /api/health', !!(h && h.ok && h.data && h.data.status === 'up'),
+          'status = ' + (h && h.data ? h.data.status : '无'));
+
+        render();
+      }
+
+      document.getElementById('rerun').addEventListener('click', run);
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', run);
+      } else {
+        run();
+      }
+    })();
+  </script>
+</body>
+</html>

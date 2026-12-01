@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 助教 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+<link rel="stylesheet" href="../ai.css">
+</head>
+<body data-page="teacher-ai" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">AI 智能助教</div><div class="m-sub">语音查询学生数据</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page">
+    <div class="m-card">
+      <div class="voice-stage">
+        <div class="voice-orb" id="orb"></div>
+        <div class="voice-state" id="state">点击麦克风提问</div>
+        <button class="voice-mic" id="mic">🎤</button>
+      </div>
+    </div>
+    <div class="m-card"><div class="m-card-t">常用问题</div><div class="qa-quick" id="quick"></div></div>
+    <div class="m-card"><div class="m-card-t">对话</div><div id="log"><div class="muted" style="font-size:13px">还没有对话，点击上方麦克风或常用问题开始。</div></div></div>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="../ai-data.js"></script>
+<script src="../ai-api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var orb = document.getElementById('orb'), state = document.getElementById('state'), log = document.getElementById('log');
+  function setOrb(cls, text) { orb.className = 'voice-orb' + (cls ? ' ' + cls : ''); state.textContent = text; }
+  function speak(text) { try { var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; speechSynthesis.speak(u); } catch (e) {} }
+  function bubble(who, text, card) {
+    var av = who === 'user' ? '我' : 'AI';
+    var html = '<div class="qa-msg ' + who + '"><div class="qa-av">' + av + '</div><div class="qa-bubble">' + esc(text);
+    if (card) { html += '<div class="m-list-item" style="margin:8px 0 0;padding:10px"><div class="m-li-main"><div class="m-li-t">' + esc(card.title) + '</div><div class="m-li-s">' + card.lines.map(function (l) { return esc(l); }).join(' · ') + '</div></div></div>'; }
+    html += '</div></div>';
+    log.insertAdjacentHTML('beforeend', html);
+    log.scrollTop = log.scrollHeight;
+  }
+  function ask(text, viaVoice) {
+    if (!text) return;
+    bubble('user', text);
+    if (viaVoice) { setOrb('listening', '正在识别语音…'); }
+    setOrb('thinking', '正在查询学生数据…');
+    setTimeout(function () {
+      AiApi.askQuestion(text).then(function (r) {
+        var d = r.data;
+        setOrb('', 'AI 正在播报');
+        bubble('ai', d.answer, d.card);
+        speak(d.answer);
+        setTimeout(function () { setOrb('', '点击麦克风提问'); }, 1200);
+      });
+    }, 900);
+  }
+  document.getElementById('mic').addEventListener('click', function () { ask('查询白梓萱最近的考勤率', true); });
+  AiApi.getQuickQuestions().then(function (r) {
+    document.getElementById('quick').innerHTML = (r.data || []).slice(0, 4).map(function (q) { return '<span class="qa-chip" data-q="' + esc(q) + '">' + esc(q) + '</span>'; }).join('');
+    document.getElementById('quick').addEventListener('click', function (e) { var q = e.target.getAttribute('data-q'); if (q) ask(q, false); });
+  });
+})();
+</script>
+</body>
+</html>

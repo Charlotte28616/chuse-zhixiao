@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="parent-mine" data-side="parent">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">我的</div><div class="m-sub">家长 · 初色智校</div></div><div class="m-avatar">白</div></div>
+  <div class="m-page">
+    <div class="m-card" style="display:flex;align-items:center;gap:14px">
+      <div class="m-avatar" style="width:56px;height:56px;border-radius:16px;font-size:20px">白</div>
+      <div><div style="font-size:18px;font-weight:700">白女士</div><div class="muted" style="font-size:12px">已绑定：白梓萱</div></div>
+    </div>
+    <div class="m-card"><div class="m-card-t">切换孩子</div><select class="select" id="child"></select></div>
+    <div class="m-card">
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">隐私说明</div></div><span class="muted">›</span></div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">用户协议</div></div><span class="muted">›</span></div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">版本号</div></div><span class="muted">v1.0 · 原型</span></div>
+    </div>
+    <button class="btn btn-danger" id="btnLogout" style="width:100%">退出登录</button>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var children = [{ id: 1, name: '白梓萱' }, { id: 2, name: '陈知遥' }];
+  var sel = document.getElementById('child');
+  sel.innerHTML = children.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
+  sel.addEventListener('change', function () {
+    var c = children.filter(function (x) { return String(x.id) === sel.value; })[0];
+    UI.toast('已切换到 ' + c.name, 'success');
+  });
+  document.getElementById('btnLogout').addEventListener('click', function () { UI.toast('原型演示：退出登录', 'warning'); });
+})();
+</script>
+</body>
+</html>

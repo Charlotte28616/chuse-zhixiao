@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登记考勤 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="teacher-att" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">登记考勤</div><div class="m-sub">整班点名 · 提交即扣课时</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page">
+    <div class="m-card"><select class="select" id="fClass"></select></div>
+    <div class="m-card"><div class="m-card-t">学员名册 <span class="muted" id="cnt" style="font-size:12px"></span></div><div id="roll"><div class="empty">加载中…</div></div></div>
+    <button class="btn btn-primary" id="btnSubmit" style="width:100%">提交整班考勤</button>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  function q(name) { var m = location.search.match(new RegExp('[?&]' + name + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  var fClass = document.getElementById('fClass');
+  var roll = document.getElementById('roll');
+  var cnt = document.getElementById('cnt');
+  var classes = [], statusMap = {};
+
+  function loadRoster() {
+    roll.innerHTML = '<div class="empty">加载中…</div>';
+    Api.get('/api/classes/' + fClass.value + '/roster', { date: Business.today() }).then(function (r) {
+      if (!r || !r.ok) { roll.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+      var list = r.data.list || [];
+      cnt.textContent = list.length + ' 人';
+      if (!list.length) { roll.innerHTML = '<div class="empty">该班无在读学员</div>'; return; }
+      statusMap = {};
+      roll.innerHTML = list.map(function (s) {
+        statusMap[s.id] = 'present';
+        return '<div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">' + esc(s.name) + '</div><div class="m-li-s">' + esc(s.code) + '</div></div>' +
+          '<div class="m-seg" data-sid="' + esc(s.id) + '">' +
+          '<button data-st="present" class="on">正常</button><button data-st="leave">请假</button><button data-st="absent">缺课</button></div></div>';
+      }).join('');
+    });
+  }
+  document.getElementById('fClass').addEventListener('change', loadRoster);
+  roll.addEventListener('click', function (e) {
+    if (e.target.tagName !== 'BUTTON') return;
+    var seg = e.target.parentNode;
+    var btns = seg.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('on');
+    e.target.classList.add('on');
+    statusMap[seg.getAttribute('data-sid')] = e.target.getAttribute('data-st');
+  });
+
+  document.getElementById('btnSubmit').addEventListener('click', function () {
+    var code = fClass.value; var ids = Object.keys(statusMap);
+    if (!code || !ids.length) { UI.toast('无可提交的学员', 'warning'); return; }
+    var ok = 0, fail = 0, chain = Promise.resolve();
+    ids.forEach(function (sid) {
+      chain = chain.then(function () {
+        var st = statusMap[sid];
+        return Api.post('/api/attendances', { classCode: code, studentId: sid, date: Business.today(), status: st, deductLessons: st === 'present' ? 1 : 0 }).then(function (res) {
+          if (res && res.ok) ok++; else fail++;
+        });
+      });
+    });
+    chain.then(function () { UI.toast('提交完成：成功 ' + ok + ' 人' + (fail ? ('，失败 ' + fail) : ''), fail ? 'warning' : 'success'); });
+  });
+
+  var qc = q('class');
+  Api.get('/api/classes').then(function (r) {
+    classes = (r && r.ok) ? r.data.list : [];
+    fClass.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+    if (qc) { for (var i = 0; i < classes.length; i++) { if (classes[i].code === qc) { fClass.value = qc; break; } } }
+    loadRoster();
+  });
+})();
+</script>
+</body>
+</html>

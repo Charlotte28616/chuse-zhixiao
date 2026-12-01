@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能硬件设备管理 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+<body data-page="ai-devices">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>智能硬件设备管理<span class="ai-demo-badge">演示数据</span></h2><div class="sub">摄像头 / 麦克风 / 音响 · 连接检测与功能测试</div></div>
+    </div>
+    <div class="ai-workspace" style="grid-template-columns:1.3fr 1fr">
+      <div>
+        <div class="card"><div class="card-title">设备列表</div><div id="devList"><div class="empty">加载中…</div></div></div>
+        <div class="card"><div class="card-title">摄像头画面测试</div>
+          <div class="video-stage" style="aspect-ratio:16/9"><video id="camPreview" autoplay muted playsinline></video></div>
+          <div class="toolbar" style="margin-top:10px"><button class="btn" id="btnCamTest">开启 / 刷新预览</button><span class="video-meta" id="camState">未开启</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="card"><div class="card-title">音响 / 音量</div>
+          <div class="field"><label>音量 <span id="volVal" class="num">1.0</span></label><input type="range" id="vol" min="0" max="1" step="0.1" value="1" style="width:100%"></div>
+          <button class="btn" id="btnSpkTest">播放测试音（TTS）</button>
+          <p class="muted" style="font-size:12px;margin-top:10px">独立联网智能音响 S1：展示联网状态，通信接口预留（<b>普通蓝牙不属于独立 AI 音响接入</b>）。</p>
+        </div>
+        <div class="card"><div class="card-title">麦克风录音测试</div>
+          <button class="btn" id="btnMicTest">开始录音测试</button>
+          <div class="progress" style="margin-top:10px"><i id="micBar" style="width:0%"></i></div>
+          <div class="video-meta" id="micState" style="margin-top:6px">未测试</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var IC = { camera: '📷', microphone: '🎙', speaker: '🔊' };
+  var devList = document.getElementById('devList');
+
+  function statusTag(s) {
+    if (s === 'connected') return '<span class="tag tag-success">已连接</span>';
+    if (s === 'online') return '<span class="tag tag-success">联网在线</span>';
+    return '<span class="tag tag-muted">离线</span>';
+  }
+  function load() {
+    AiApi.getDevices().then(function (r) {
+      var list = r.data || [];
+      devList.innerHTML = list.map(function (d) {
+        return '<div class="device-card"><div class="device-ic">' + (IC[d.type] || '🔌') + '</div>' +
+          '<div class="m-li-main"><div class="m-li-t">' + esc(d.name) + '</div><div class="m-li-s">' + esc(d.type) + (d.note ? ' · ' + esc(d.note) : '') + '</div></div>' +
+          statusTag(d.status) +
+          '<button class="btn btn-sm" data-act="toggle" data-id="' + esc(d.id) + '">' + (d.status === 'off' ? '绑定' : '解绑') + '</button></div>';
+      }).join('');
+    });
+  }
+  devList.addEventListener('click', function (e) {
+    if (e.target.getAttribute('data-act') !== 'toggle') return;
+    UI.toast('设备绑定状态已切换（演示）', 'success'); load();
+  });
+
+  var camStream = null;
+  document.getElementById('btnCamTest').addEventListener('click', function () {
+    var v = document.getElementById('camPreview'), st = document.getElementById('camState');
+    if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); });
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(function (s) { camStream = s; v.srcObject = s; st.textContent = '预览中'; st.style.color = 'var(--color-success)'; })
+      .catch(function (err) { st.textContent = '不可用：' + ((err && err.name) || '无权限'); st.style.color = 'var(--color-danger)'; UI.toast('无法开启摄像头', 'danger'); });
+  });
+
+  var vol = document.getElementById('vol');
+  vol.addEventListener('input', function () { document.getElementById('volVal').textContent = (+vol.value).toFixed(1); });
+  document.getElementById('btnSpkTest').addEventListener('click', function () {
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('这是智能音响测试音，初色智校'); u.lang = 'zh-CN'; u.volume = +vol.value; speechSynthesis.speak(u); UI.toast('正在播放测试音', 'success'); }
+    catch (e) { UI.toast('当前浏览器不支持语音播放', 'danger'); }
+  });
+
+  document.getElementById('btnMicTest').addEventListener('click', function () {
+    var st = document.getElementById('micState'), bar = document.getElementById('micBar');
+    st.textContent = '正在录音测试…'; bar.style.width = '0%';
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var src = ctx.createMediaStreamSource(s), an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
+      var data = new Uint8Array(an.frequencyBinCount); var t0 = Date.now();
+      var iv = setInterval(function () {
+        an.getByteFrequencyData(data); var sum = 0; for (var i = 0; i < data.length; i++) sum += data[i]; var avg = sum / data.length;
+        bar.style.width = Math.min(100, avg * 1.6) + '%';
+        if (Date.now() - t0 > 2000) { clearInterval(iv); s.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) {} st.textContent = '麦克风正常工作'; st.style.color = 'var(--color-success)'; }
+      }, 100);
+    }).catch(function (err) { st.textContent = '不可用：' + ((err && err.name) || '无权限'); st.style.color = 'var(--color-danger)'; });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+/* 初色智校 · 移动端 H5 原型（教师端 / 家长端）
+   复用 common.css 的色板令牌与毛玻璃组件；本文件只补充移动端布局：手机宽度约束、顶部栏、底部 TabBar。 */
+.m-app { max-width:440px; margin:0 auto; min-height:100vh; padding-bottom:84px; position:relative; }
+
+/* 顶部栏 */
+.m-topbar {
+  position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:14px 16px;
+  background:rgba(255,255,255,.55);
+  backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%);
+  border-bottom:1px solid var(--glass-border);
+}
+.m-title { font-size:18px; font-weight:700; font-family:var(--font-title); color:var(--color-text); }
+.m-sub { font-size:12px; color:var(--color-text-3); margin-top:2px; }
+.m-avatar {
+  width:40px; height:40px; border-radius:12px; flex:0 0 auto;
+  background:linear-gradient(135deg,#d9572b,#b83c16); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-weight:700;
+  box-shadow:0 4px 14px rgba(194,69,28,.35);
+}
+
+.m-page { padding:14px; }
+
+/* 工作台头图 */
+.m-hero {
+  position:relative; overflow:hidden; border-radius:18px; padding:18px; margin-bottom:14px; color:#fff;
+  background:linear-gradient(135deg,#d9572b,#a83a17); box-shadow:0 10px 30px rgba(194,69,28,.35);
+}
+.m-hero::after { content:''; position:absolute; right:-30px; top:-30px; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.18); }
+.m-hero .h-t { font-size:14px; opacity:.92; }
+.m-hero .h-v { font-size:30px; font-weight:700; font-family:var(--font-num); margin-top:4px; }
+.m-hero .h-f { font-size:12px; opacity:.88; margin-top:6px; }
+
+/* 卡片 */
+.m-card {
+  background:var(--glass-bg);
+  backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-border); border-radius:16px; box-shadow:var(--glass-shadow);
+  padding:14px; margin-bottom:12px;
+}
+.m-card-t { font-size:15px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; }
+
+/* 列表项 */
+.m-list-item {
+  display:flex; align-items:center; gap:12px; padding:12px; margin-bottom:10px;
+  border-radius:14px; background:var(--glass-bg); border:1px solid var(--glass-border); box-shadow:var(--glass-shadow);
+}
+.m-list-item .m-li-main { flex:1; min-width:0; }
+.m-li-t { font-size:15px; font-weight:600; color:var(--color-text); }
+.m-li-s { font-size:12px; color:var(--color-text-3); margin-top:2px; }
+.m-avatar-sm {
+  width:40px; height:40px; border-radius:11px; flex:0 0 auto;
+  background:rgba(194,69,28,.14); color:var(--color-brand);
+  display:flex; align-items:center; justify-content:center; font-weight:700;
+}
+
+/* 快捷入口 */
+.m-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.m-quick {
+  display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px;
+  border-radius:14px; background:rgba(255,255,255,.42); border:1px solid var(--glass-border);
+  color:var(--color-text); font-size:12px; text-decoration:none;
+}
+.m-quick:hover { text-decoration:none; background:rgba(255,255,255,.7); }
+.m-quick .q-ic {
+  width:38px; height:38px; border-radius:12px; background:rgba(194,69,28,.12);
+  color:var(--color-brand); display:flex; align-items:center; justify-content:center; font-size:17px;
+}
+
+/* 底部 TabBar */
+.m-tabbar {
+  position:fixed; left:50%; transform:translateX(-50%); bottom:0; width:100%; max-width:440px; z-index:30;
+  display:flex; padding:9px 0 calc(9px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.62);
+  backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%);
+  border-top:1px solid var(--glass-border);
+}
+.m-tab { flex:1; text-align:center; font-size:13px; color:var(--color-text-3); text-decoration:none; padding:2px 0; }
+.m-tab:hover { text-decoration:none; }
+.m-tab.active { color:var(--color-brand); font-weight:700; }
+
+/* 名册行 / 分段按钮 */
+.m-roll-item { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px dashed var(--color-border); }
+.m-roll-item:last-child { border-bottom:none; }
+.m-seg { display:inline-flex; border:1px solid var(--color-border-strong); border-radius:10px; overflow:hidden; flex:0 0 auto; }
+.m-seg button { border:none; background:transparent; padding:6px 9px; font-size:12px; color:var(--color-text-2); cursor:pointer; font-family:inherit; }
+.m-seg button + button { border-left:1px solid var(--color-border); }
+.m-seg button.on[data-st="present"] { background:var(--color-success); color:#fff; }
+.m-seg button.on[data-st="leave"] { background:var(--color-warning); color:#fff; }
+.m-seg button.on[data-st="absent"] { background:var(--color-danger); color:#fff; }
+
+/* 相册网格 */
+.m-photo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.m-photo { aspect-ratio:1; border-radius:12px; background:linear-gradient(135deg,rgba(217,87,43,.18),rgba(74,111,165,.18)); border:1px solid var(--glass-border); display:flex; align-items:center; justify-content:center; color:var(--color-text-3); font-size:12px; }

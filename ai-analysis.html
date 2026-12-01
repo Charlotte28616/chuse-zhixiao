@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 动作对比分析 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="m-app.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+<body data-page="ai-analysis">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>AI 动作对比分析<span class="ai-demo-badge">演示数据</span></h2><div class="sub" id="sub">—</div></div>
+      <a class="btn" href="ai-classroom.html">返回采集</a>
+    </div>
+
+    <!-- 双屏对比 -->
+    <div class="card">
+      <div class="card-title">双屏对比 <span class="muted" style="font-size:12px;font-weight:400">按 DTW 匹配结果对齐播放</span></div>
+      <div class="dual">
+        <div class="dual-stage"><span class="cap">教师标准示范</span><div class="skel-overlay" id="skelT"></div></div>
+        <div class="dual-stage"><span class="cap">学生实际动作</span><div class="skel-overlay" id="skelS"></div></div>
+      </div>
+      <div class="video-ctrl" style="margin-top:12px">
+        <button class="btn btn-primary" id="btnPlay">▶ 播放</button>
+        <select class="select" id="speed" style="max-width:110px"><option value="0.5">0.5×</option><option value="1" selected>1.0×</option><option value="2">2.0×</option></select>
+        <input type="range" id="seek" min="0" max="20" value="0" step="0.1" style="flex:1;min-width:120px">
+        <span class="video-meta" id="tCur">0.0s</span>
+        <select class="select" id="mode" style="max-width:130px"><option value="raw">原始视频</option><option value="overlay" selected>骨骼叠加</option><option value="skel">纯骨骼</option></select>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:8px">图例：<span style="color:#2E7D50">● 符合标准</span> · <span style="color:#C98A1F">● 轻微偏差</span> · <span style="color:#BC3B2A">● 明显错误</span> · <span style="color:#9aa0a6">● 低置信度</span></div>
+    </div>
+
+    <!-- 量化评分 -->
+    <div class="card"><div class="card-title">量化分析结果</div>
+      <div class="score-grid" id="scores"></div>
+      <div style="margin-top:14px" class="chart-title">各关节角度偏差（度）</div>
+      <div class="chart-box" id="jointDev"></div>
+    </div>
+
+    <!-- 角度时间序列 -->
+    <div class="card"><div class="card-title">关节角度时间序列（教师标准 vs 学生实际）</div>
+      <div class="chart-box" id="angleLine"></div>
+    </div>
+
+    <!-- 错误时间轴 + 详情 -->
+    <div class="card"><div class="card-title">错误动作时间轴 <span class="muted" style="font-size:12px;font-weight:400">点击节点跳转到对应片段</span></div>
+      <div id="timeline"></div>
+      <div id="errList" style="margin-top:12px"></div>
+    </div>
+
+    <!-- 可折叠算法分析 -->
+    <div class="ai-collapse" id="algo">
+      <div class="ai-collapse-head" id="algoHead"><span>AI 算法分析（技术可视化）</span><span class="chev">▾</span></div>
+      <div class="ai-collapse-body">
+        <div class="ai-algo-grid">
+          <div class="chart-box"><div class="chart-title">归一化前后骨骼对比</div><div style="display:flex;gap:8px"><div style="flex:1;aspect-ratio:1;background:#1a1512;border-radius:8px;position:relative"><span style="position:absolute;top:4px;left:6px;font-size:11px;color:#9aa0a6">归一化前</span><div id="skelBefore" style="position:absolute;inset:0"></div></div><div style="flex:1;aspect-ratio:1;background:#1a1512;border-radius:8px;position:relative"><span style="position:absolute;top:4px;left:6px;font-size:11px;color:#9aa0a6">归一化后</span><div id="skelAfter" style="position:absolute;inset:0"></div></div></div></div>
+          <div class="chart-box"><div class="chart-title">原始 / 滤波后角度曲线</div><div id="filterLine"></div></div>
+          <div class="chart-box"><div class="chart-title">DTW 时间匹配图（教师 × 学生）</div><div id="dtwChart"></div></div>
+          <div class="chart-box"><div class="chart-title">人体部位关节权重分布</div><div id="weightBars"></div></div>
+          <div class="chart-box"><div class="chart-title">关键点识别置信度</div><div id="confChart"></div></div>
+          <div class="chart-box"><div class="chart-title">姿态 / 节奏 / 连贯 / 完成 雷达</div><div id="radarChart"></div></div>
+        </div>
+        <div class="chart-box" style="margin-top:14px"><div class="chart-title">算法版本实验结果对比（准确率 / F1）</div><div id="expChart"></div></div>
+        <p class="muted" style="font-size:12px;margin-top:10px">以上识别精度与实验结果均由后端提供，前端仅可视化展示，不自行编造。</p>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var id = (location.search.match(/[?&]id=([^&]*)/) || [])[1] || 'AN2026120101';
+  var D = window.AI_DATA;
+  var duration = 20;
+
+  AiApi.getAnalysis(id).then(function (res) {
+    if (!res || !res.ok) { UI.toast((res && res.message) || '加载失败', 'danger'); return; }
+    var a = res.data;
+    document.getElementById('sub').textContent = a.student + ' · ' + a.className + ' · ' + a.action + ' · ' + a.recordedAt;
+    if (a.duration) duration = a.duration;
+    document.getElementById('seek').max = duration;
+
+    // 骨骼
+    document.getElementById('skelT').innerHTML = AiViz.skeleton(D.teacherPose, { color: '#39d98a' });
+    document.getElementById('skelS').innerHTML = AiViz.skeleton(D.studentPose, { color: '#39d98a', conf: { rWrist: .4 } });
+
+    // 评分
+    var s = a.scores;
+    document.getElementById('scores').innerHTML =
+      '<div class="score-card primary"><div class="s-num">' + s.overall + '</div><div class="s-lbl">综合评分</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.posture + '</div><div class="s-lbl">姿态准确度</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.rhythm + '</div><div class="s-lbl">节奏准确度</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.flow + '</div><div class="s-lbl">动作连贯性</div></div>' +
+      '<div class="score-card"><div class="s-num">' + s.completion + '</div><div class="s-lbl">动作完成度</div></div>' +
+      '<div class="score-card"><div class="s-num">' + Math.round(a.coverage * 100) + '%</div><div class="s-lbl">有效识别覆盖率</div></div>';
+
+    // 关节偏差
+    document.getElementById('jointDev').innerHTML = AiViz.bars(a.jointDeviations.map(function (x) { return { label: x.joint, value: x.dev, text: x.dev + '°' }; }), { cls: 'warn' });
+
+    // 角度折线
+    document.getElementById('angleLine').innerHTML = AiViz.line([
+      { name: '教师标准', color: '#2E7D50', data: D.teacherAngles },
+      { name: '学生实际', color: '#C2451C', data: D.studentAngles }
+    ]);
+
+    // 时间轴 + 错误详情
+    document.getElementById('timeline').innerHTML = AiViz.timeline(D.errors, duration);
+    document.getElementById('errList').innerHTML = D.errors.map(function (e, i) {
+      var sev = e.severity === 'major' ? '<span class="tag tag-danger">明显错误</span>' : '<span class="tag tag-warning">轻微偏差</span>';
+      return '<div class="m-list-item" data-t="' + e.t + '" style="cursor:pointer">' +
+        '<div class="m-avatar-sm" style="background:' + (e.severity === 'major' ? 'var(--color-danger-soft)' : 'var(--color-warning-soft)') + ';color:' + (e.severity === 'major' ? 'var(--color-danger)' : 'var(--color-warning)') + '">' + e.t + 's</div>' +
+        '<div class="m-li-main"><div class="m-li-t">' + esc(e.name) + ' · ' + esc(e.joint) + ' ' + sev + '</div>' +
+        '<div class="m-li-s">标准 ' + e.stdAngle + '° / 实际 ' + e.stuAngle + '° · 偏差 ' + e.deviation + '° · 置信度 ' + Math.round(e.confidence * 100) + '%</div>' +
+        '<div class="m-li-s" style="color:var(--color-info)">建议：' + esc(e.advice) + '</div></div><span class="muted">跳转 ›</span></div>';
+    }).join('');
+    document.getElementById('errList').addEventListener('click', function (ev) {
+      var row = ev.target.closest('[data-t]'); if (!row) return;
+      var t = +row.getAttribute('data-t'); setSeek(t); UI.toast('已跳转到 ' + t + 's 片段', 'success');
+    });
+    document.getElementById('timeline').addEventListener('click', function (ev) {
+      var b = ev.target.closest('.ai-tl-mark'); if (!b) return;
+      var t = +b.getAttribute('data-t'); setSeek(t); UI.toast('已跳转到 ' + t + 's 片段', 'success');
+    });
+
+    // 算法可视化
+    document.getElementById('skelBefore').innerHTML = AiViz.skeleton(D.studentPose, { color: '#8fb0ff' });
+    document.getElementById('skelAfter').innerHTML = AiViz.skeleton(D.studentPose, { color: '#39d98a' });
+    var raw = D.studentAngles.map(function (d) { return { t: d.t, v: d.v }; });
+    var filtered = raw.map(function (d, i) { var prev = raw[i - 1] ? raw[i - 1].v : d.v; var next = raw[i + 1] ? raw[i + 1].v : d.v; return { t: d.t, v: +((prev + d.v * 2 + next) / 4).toFixed(1) }; });
+    document.getElementById('filterLine').innerHTML = AiViz.line([{ name: '原始角度', color: '#C98A1F', data: raw }, { name: '滤波后', color: '#4A6FA5', data: filtered }]);
+    document.getElementById('dtwChart').innerHTML = AiViz.dtw(a.dtw);
+    document.getElementById('weightBars').innerHTML = AiViz.bars(a.weightDist.map(function (w) { return { label: w.label, value: w.value, text: Math.round(w.value * 100) + '%' }; }));
+    document.getElementById('confChart').innerHTML = AiViz.confidence(a.confidence);
+    document.getElementById('radarChart').innerHTML = AiViz.radar([a.radar.posture, a.radar.rhythm, a.radar.flow, a.radar.completion], ['姿态', '节奏', '连贯', '完成']);
+    document.getElementById('expChart').innerHTML = AiViz.bars(a.experiments.map(function (x) { return { label: x.version + ' 准确率', value: Math.round(x.accuracy * 100), text: Math.round(x.accuracy * 100) + '%' }; }));
+  });
+
+  // 播放模拟 + 模式切换
+  var playing = false, cur = 0, timer = null, seek = document.getElementById('seek');
+  function setSeek(t) { cur = Math.max(0, Math.min(duration, t)); seek.value = cur; document.getElementById('tCur').textContent = cur.toFixed(1) + 's'; }
+  function tick() { var sp = +document.getElementById('speed').value; cur += 0.1 * sp; if (cur >= duration) { cur = duration; stop(); } seek.value = cur; document.getElementById('tCur').textContent = cur.toFixed(1) + 's'; }
+  function stop() { playing = false; clearInterval(timer); document.getElementById('btnPlay').textContent = '▶ 播放'; }
+  document.getElementById('btnPlay').addEventListener('click', function () {
+    if (playing) { stop(); } else { playing = true; this.textContent = '⏸ 暂停'; timer = setInterval(tick, 100); }
+  });
+  seek.addEventListener('input', function () { cur = +seek.value; document.getElementById('tCur').textContent = cur.toFixed(1) + 's'; });
+  document.getElementById('mode').addEventListener('change', function () {
+    var m = this.value;
+    var skels = [document.getElementById('skelT'), document.getElementById('skelS')];
+    skels.forEach(function (el) { el.style.display = (m === 'raw') ? 'none' : 'block'; el.style.opacity = (m === 'skel') ? '1' : '.85'; });
+  });
+  document.getElementById('algoHead').addEventListener('click', function () { document.getElementById('algo').classList.toggle('open'); });
+})();
+</script>
+</body>
+</html>

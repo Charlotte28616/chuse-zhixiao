@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工作台 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="index">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>工作台</h2>
+          <div class="sub">今日概览 · 报名 / 考勤 / 课消一屏掌握</div>
+        </div>
+        <div>
+          <button class="btn btn-sm" id="switchOrg">切换企业</button>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="k-label">在读人数</div>
+          <div class="k-value" id="kpi-inRead">—</div>
+          <div class="k-foot">含多科目并读</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">本月报名</div>
+          <div class="k-value" id="kpi-monthRegs">—</div>
+          <div class="k-foot">本月新增报名单</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">今日考勤</div>
+          <div class="k-value" id="kpi-todayAttend">—</div>
+          <div class="k-foot">已登记人次</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">本月课消</div>
+          <div class="k-value" id="kpi-monthTuition">—</div>
+          <div class="k-foot">按有效考勤派生</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">快捷入口</div>
+          <div class="quick-grid">
+            <a class="quick-item" href="registration.html"><span class="qi-ic">🧾</span>报名收费</a>
+            <a class="quick-item" href="attendances.html"><span class="qi-ic">✓</span>考勤课消</a>
+            <a class="quick-item" href="students.html"><span class="qi-ic">👤</span>学员档案</a>
+            <a class="quick-item" href="finance.html"><span class="qi-ic">💰</span>财务报销</a>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">待办事项</div>
+          <ul class="todo-list">
+            <li><span>本月招生指标待核对</span><span class="t-meta">运营</span></li>
+            <li><span>3 笔报销待审核</span><span class="t-meta">财务</span></li>
+            <li><span>2 条报名时间冲突待确认</span><span class="t-meta">教务</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">经营蓝图</div>
+        <p style="color:var(--color-text-2);margin:0">
+          聚合招生、收入、出勤与课消口径，机构健康一屏诊断。
+          <a href="blueprint.html">查看经营蓝图 →</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    function fmtMoney(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+
+    Api.get('/api/stats/dashboard').then(function (r) {
+      if (r && r.ok && r.data) {
+        var d = r.data;
+        document.getElementById('kpi-inRead').textContent = d.inRead;
+        document.getElementById('kpi-monthRegs').textContent = d.monthRegs;
+        document.getElementById('kpi-todayAttend').textContent = d.todayAttend;
+        document.getElementById('kpi-monthTuition').textContent = fmtMoney(d.monthTuition);
+      } else {
+        UI.toast((r && r.message) || '指标加载失败', 'danger');
+      }
+    });
+
+    document.getElementById('switchOrg').addEventListener('click', function () {
+      var cur = Org.get().orgName;
+      var next = cur === '初色艺术' ? '初色艺术 · 二校区' : '初色艺术';
+      Org.set({ orgName: next });
+      UI.toast('已切换到 ' + next, 'success');
+    });
+  </script>
+</body>
+</html>

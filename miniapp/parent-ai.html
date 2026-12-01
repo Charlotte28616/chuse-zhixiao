@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 成长档案 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+<link rel="stylesheet" href="../ai.css">
+</head>
+<body data-page="parent-lessons" data-side="parent">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">AI 成长档案</div><div class="m-sub" id="sub">白梓萱</div></div><div class="m-avatar">白</div></div>
+  <div class="m-page">
+    <div class="m-hero"><div class="h-t">累计学习时长 / 出勤率</div><div class="h-v" id="hours">—</div><div class="h-f" id="attRate">—</div></div>
+    <div class="m-card"><div class="m-card-t">学习能力雷达</div><div id="radar" style="display:flex;justify-content:center"></div></div>
+    <div class="m-card"><div class="m-card-t">成长趋势</div><div id="trend"></div></div>
+    <div class="m-card"><div class="m-card-t">课堂精彩瞬间</div>
+      <div class="m-photo-grid"><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div><div class="m-photo">照片</div></div>
+    </div>
+    <div class="m-card"><div class="m-card-t">课程 AI 学习报告 <span class="muted" style="font-size:11px;font-weight:400">仅显示已审核</span></div><div id="lessons"><div class="empty">加载中…</div></div></div>
+    <div class="m-card"><div class="m-card-t">教师评价</div><p class="muted" style="font-size:13px;margin:0">表现稳定、节奏感突出，请继续加强右臂定位训练。</p></div>
+    <div class="m-card"><div class="m-card-t">个性化课后练习</div><p class="muted" style="font-size:13px;margin:0">每日 3 组「手臂定位」静态保持，配合节拍器慢速云手练习。</p></div>
+    <p class="muted" style="font-size:11px;text-align:center">演示数据 · 家长仅可见已审核报告</p>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="../ai-data.js"></script>
+<script src="../ai-api.js"></script>
+<script src="../ai-viz.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  AiApi.getGrowth(1).then(function (r) {
+    if (!r || !r.ok) { UI.toast((r && r.message) || '加载失败', 'danger'); return; }
+    var g = r.data;
+    document.getElementById('sub').textContent = g.student + ' · ' + (g.className || '');
+    document.getElementById('hours').textContent = g.totalHours + ' 小时';
+    document.getElementById('attRate').textContent = '历史出勤率 ' + g.attendanceRate + '%';
+    document.getElementById('radar').innerHTML = AiViz.radar([g.radar.posture, g.radar.rhythm, g.radar.flow, g.radar.completion], ['姿态', '节奏', '连贯', '完成']);
+    document.getElementById('trend').innerHTML = AiViz.line([{ name: '历次评分', color: '#C2451C', data: g.scoresTrend.map(function (x) { return { t: x.date, v: x.score }; }) }]);
+    var pub = (g.lessons || []).filter(function (l) { return l.published; });
+    document.getElementById('lessons').innerHTML = pub.length ? pub.map(function (l) {
+      return '<a class="m-list-item" href="../ai-report.html?id=' + encodeURIComponent(l.date) + '" style="margin-bottom:8px"><div class="m-avatar-sm">报</div><div class="m-li-main"><div class="m-li-t">' + esc(l.title) + '</div><div class="m-li-s">' + esc(l.date) + ' · 评分 ' + l.score + '</div></div><span class="muted">›</span></a>';
+    }).join('') : '<div class="empty">暂无已审核报告</div>';
+  });
+})();
+</script>
+</body>
+</html>

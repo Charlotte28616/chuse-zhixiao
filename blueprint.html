@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校长蓝图 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="blueprint">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>校长蓝图</h2><div class="sub">KPI 聚合 · 招生 / 收入趋势 · 机构健康诊断</div></div>
+    </div>
+    <div class="grid-3">
+      <div class="stat-block"><div class="s-label">在读人数</div><div class="s-val" id="k-inRead">—</div><div class="s-foot">状态为在读</div></div>
+      <div class="stat-block"><div class="s-label">本月报名</div><div class="s-val" id="k-monthRegs">—</div><div class="s-foot">本月新增报名单</div></div>
+      <div class="stat-block"><div class="s-label">本月实收</div><div class="s-val" id="k-monthIncome">—</div><div class="s-foot">已确认报名单实收</div></div>
+      <div class="stat-block"><div class="s-label">整体出勤率</div><div class="s-val" id="k-att">—</div><div class="s-foot">实到 / 应到</div></div>
+      <div class="stat-block"><div class="s-label">退费率</div><div class="s-val" id="k-refund">—</div><div class="s-foot">退费单 / 全部单</div></div>
+      <div class="stat-block"><div class="s-label">班级数</div><div class="s-val" id="k-classes">—</div><div class="s-foot">全部班级</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">招生收入趋势（近 6 个月）</div>
+      <div class="bar-chart" id="trend"><div class="empty" style="flex:1">加载中…</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">课消汇总（单一口径）</div>
+      <div class="grid-4">
+        <div class="stat-block"><div class="s-label">实收总额</div><div class="s-val" id="t-actual">—</div></div>
+        <div class="stat-block"><div class="s-label">已消费用</div><div class="s-val" id="t-used">—</div></div>
+        <div class="stat-block"><div class="s-label">剩余金额</div><div class="s-val" id="t-remain">—</div></div>
+        <div class="stat-block"><div class="s-label">已消/缴费课时</div><div class="s-val" id="t-hours">—</div></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  function money(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+  function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+  Api.get('/api/blueprint/kpi').then(function (r) {
+    if (!r || !r.ok) { UI.toast((r && r.message) || 'KPI 加载失败', 'danger'); return; }
+    var d = r.data;
+    setText('k-inRead', d.inRead); setText('k-monthRegs', d.monthRegs); setText('k-monthIncome', money(d.monthIncome));
+    setText('k-att', d.attendanceRate + '%'); setText('k-refund', d.refundRate + '%'); setText('k-classes', d.totalClasses);
+  });
+  Api.get('/api/blueprint/aggregate').then(function (r) {
+    if (!r || !r.ok) { document.getElementById('trend').innerHTML = '<div class="empty" style="flex:1">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+    var d = r.data, trend = d.trend || [];
+    var max = 1; trend.forEach(function (t) { if (t.income > max) max = t.income; });
+    document.getElementById('trend').innerHTML = trend.length ? trend.map(function (t) {
+      var h = Math.max(4, Math.round(t.income / max * 120));
+      return '<div class="bar-col" title="' + esc(t.month) + '：' + money(t.income) + ' / ' + t.count + ' 单">' +
+        '<div class="bar" style="height:' + h + 'px"></div>' +
+        '<div class="bar-lab">' + esc(t.month.slice(5)) + '月</div></div>';
+    }).join('') : '<div class="empty" style="flex:1">暂无趋势数据</div>';
+    var s = d.tuition;
+    setText('t-actual', money(s.actualFee)); setText('t-used', money(s.usedFee));
+    setText('t-remain', money(s.remainFee)); setText('t-hours', s.used + ' / ' + s.hours);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>转班管理 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="transfers">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>转班管理</h2><div class="sub">同科目转班 · 关原班在读 + 开新班在读 · 可撤销回滚</div></div>
+      <a class="btn btn-primary" href="transfer-new.html">+ 办理转班</a>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>学员</th><th>原班</th><th>目标班</th><th>生效日期</th><th>状态</th><th>经办</th><th style="width:110px">操作</th></tr></thead>
+          <tbody id="body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var body = document.getElementById('body');
+  var classes = [];
+  function clsName(code) { var c = classes.filter(function (x) { return x.code === code || String(x.id) === String(code); })[0]; return c ? c.name : code; }
+  function loadClasses() { return Api.get('/api/classes').then(function (r) { classes = (r && r.ok) ? r.data.list : []; }); }
+  function tag(t) { return t === 'undone' ? '<span class="tag tag-muted">已撤销</span>' : '<span class="tag tag-success">已完成</span>'; }
+  function load() {
+    body.innerHTML = '<tr><td colspan="7" class="empty">加载中…</td></tr>';
+    Api.get('/api/transfers').then(function (r) {
+      if (!r || !r.ok) { body.innerHTML = '<tr><td colspan="7" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+      var list = r.data.list || [];
+      if (!list.length) { body.innerHTML = '<tr><td colspan="7" class="empty">暂无转班记录</td></tr>'; return; }
+      body.innerHTML = list.map(function (t) {
+        var op = t.status === 'undone' ? '<span class="muted">—</span>' : '<button class="btn btn-sm btn-danger" data-act="undo" data-id="' + esc(t.id) + '">撤销</button>';
+        return '<tr data-id="' + esc(t.id) + '"><td>' + esc(t.studentName) + '</td><td>' + esc(clsName(t.fromClassCode)) + '</td><td>' + esc(clsName(t.toClassCode)) + '</td><td>' + esc(t.effectiveDate) + '</td><td>' + tag(t.status) + '</td><td>' + esc(t.operator || '—') + '</td><td>' + op + '</td></tr>';
+      }).join('');
+    });
+  }
+  body.addEventListener('click', function (e) {
+    if (e.target.getAttribute('data-act') !== 'undo') return;
+    var id = e.target.getAttribute('data-id');
+    UI.confirm('确认撤销该转班？将回滚在读与课次归属。', function () {
+      Api.post('/api/transfers/' + id + '/undo', {}).then(function (r) {
+        if (r && r.ok) { UI.toast('已撤销', 'success'); load(); } else UI.toast((r && r.message) || '撤销失败', 'danger');
+      });
+    });
+  });
+  loadClasses().then(load);
+})();
+</script>
+</body>
+</html>

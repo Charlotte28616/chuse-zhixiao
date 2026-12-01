@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课消统计 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="tuition-stats">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>课消统计</h2><div class="sub">单价 = 实收 ÷ 实缴课时 · 已消费用 = 可用考勤 × 单价 · 按班归属</div></div>
+    </div>
+    <div class="card"><div class="toolbar">
+      <select class="select" id="fClass" style="max-width:240px"><option value="">全部班级</option></select>
+      <button class="btn" id="btnQuery">查询</button>
+    </div></div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="k-label">实收总额</div><div class="k-value" id="k-actual">—</div><div class="k-foot">已确认报名单</div></div>
+      <div class="kpi"><div class="k-label">已消费用</div><div class="k-value" id="k-used">—</div><div class="k-foot">按考勤派生</div></div>
+      <div class="kpi"><div class="k-label">剩余金额</div><div class="k-value" id="k-remain">—</div><div class="k-foot">实收 − 已消</div></div>
+      <div class="kpi"><div class="k-label">已消/缴费课时</div><div class="k-value" id="k-hours">—</div><div class="k-foot">课时口径</div></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>学员</th><th>班级</th><th>科目</th><th class="num">缴费课时</th><th class="num">已消</th><th class="num">剩余</th><th class="num">单价</th><th class="num">实收</th><th class="num">已消费用</th><th class="num">剩余金额</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fClass = document.getElementById('fClass');
+  var tbody = document.getElementById('tbody');
+  function money(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+  function loadClasses() {
+    return Api.get('/api/classes').then(function (r) {
+      var cs = (r && r.ok) ? r.data.list : [];
+      fClass.innerHTML = '<option value="">全部班级</option>' + cs.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+    });
+  }
+  function load() {
+    tbody.innerHTML = '<tr><td colspan="10" class="empty">加载中…</td></tr>';
+    Api.get('/api/tuition-stats', { classCode: fClass.value || '' }).then(function (r) {
+      if (!r || !r.ok) { tbody.innerHTML = '<tr><td colspan="10" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+      var d = r.data, s = d.sum, rows = d.rows || [];
+      document.getElementById('k-actual').textContent = money(s.actualFee);
+      document.getElementById('k-used').textContent = money(s.usedFee);
+      document.getElementById('k-remain').textContent = money(s.remainFee);
+      document.getElementById('k-hours').textContent = s.used + ' / ' + s.hours;
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="10" class="empty">暂无数据</td></tr>'; return; }
+      tbody.innerHTML = rows.map(function (x) {
+        return '<tr><td>' + esc(x.studentName) + '</td><td>' + esc(x.classLabel) + '</td><td>' + esc(Dict.label('subject', x.subject)) + '</td>' +
+          '<td class="num">' + x.hours + '</td><td class="num">' + x.used + '</td><td class="num">' + x.remain + '</td>' +
+          '<td class="num">' + money(x.price) + '</td><td class="num">' + money(x.actualFee) + '</td>' +
+          '<td class="num">' + money(x.usedFee) + '</td><td class="num">' + money(x.remainFee) + '</td></tr>';
+      }).join('');
+    });
+  }
+  document.getElementById('btnQuery').addEventListener('click', load);
+  loadClasses().then(load);
+})();
+</script>
+</body>
+</html>

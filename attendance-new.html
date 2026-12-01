@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登记考勤 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="attendance-new">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>登记考勤</h2><div class="sub">单人 / 补录登记 · 非未来日期 · 在读校验 · 退费拦截</div></div>
+      <a class="btn" href="attendances.html">整班点名 →</a>
+    </div>
+    <div class="card" style="max-width:680px">
+      <div class="form-2col">
+        <div class="field"><label>班级 <span class="req">*</span></label><select class="select" id="f_class"></select></div>
+        <div class="field"><label>学员（在读名册） <span class="req">*</span></label><select class="select" id="f_student"></select></div>
+        <div class="field"><label>上课日期</label><input class="input" id="f_date" type="date"></div>
+        <div class="field"><label>考勤状态</label><select class="select" id="f_status"></select></div>
+        <div class="field"><label>扣课时</label><input class="input" id="f_deduct" type="number" value="1"></div>
+      </div>
+      <div style="margin-top:8px"><button class="btn btn-primary" id="btnSubmit">提交登记</button></div>
+      <p class="muted" style="font-size:12px;margin-top:12px">补录说明：历史课次可在名册带出后按需登记；退费学员一律拒绝登记并提示先恢复在读。</p>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fClass = document.getElementById('f_class');
+  var fStudent = document.getElementById('f_student');
+  var fDate = document.getElementById('f_date');
+  var fStatus = document.getElementById('f_status');
+  var fDeduct = document.getElementById('f_deduct');
+  fDate.value = Business.today();
+  fStatus.innerHTML = [{ v: 'present', n: '正常' }, { v: 'leave', n: '请假' }, { v: 'absent', n: '缺课' }, { v: 'makeup', n: '补课' }]
+    .map(function (o) { return '<option value="' + o.v + '">' + o.n + '</option>'; }).join('');
+
+  function loadRoster() {
+    var code = fClass.value; if (!code) return;
+    fStudent.innerHTML = '<option value="">加载中…</option>';
+    Api.get('/api/classes/' + code + '/roster', { date: fDate.value || Business.today() }).then(function (r) {
+      if (!r || !r.ok) { fStudent.innerHTML = '<option value="">' + esc((r && r.message) || '加载失败') + '</option>'; return; }
+      var list = r.data.list || [];
+      fStudent.innerHTML = list.length ? list.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '（' + esc(s.code) + '）</option>'; }).join('') : '<option value="">该日无在读学员</option>';
+    });
+  }
+  Api.get('/api/classes').then(function (r) {
+    var classes = (r && r.ok) ? r.data.list : [];
+    fClass.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
+    loadRoster();
+  });
+  fClass.addEventListener('change', loadRoster);
+  fDate.addEventListener('change', loadRoster);
+  document.getElementById('btnSubmit').addEventListener('click', function () {
+    if (!fClass.value || !fStudent.value) { UI.toast('请选择班级和学员', 'warning'); return; }
+    var data = { classCode: fClass.value, studentId: fStudent.value, date: fDate.value, status: fStatus.value, deductLessons: fDeduct.value };
+    Api.post('/api/attendances', data).then(function (r) {
+      if (r && r.ok) { UI.toast('已登记考勤', 'success'); loadRoster(); }
+      else UI.toast((r && r.message) || '登记失败', 'danger');
+    });
+  });
+})();
+</script>
+</body>
+</html>

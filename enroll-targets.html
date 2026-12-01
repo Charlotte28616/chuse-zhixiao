@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>招生指标 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="enroll-targets">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>招生指标</h2><div class="sub">月度目标 vs 实绩 · 归属人达成率</div></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>月份</th><th>归属人</th><th class="num">目标</th><th class="num">实际</th><th style="width:220px">达成率</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="5" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var tbody = document.getElementById('tbody');
+  Api.get('/api/enroll-targets/progress').then(function (r) {
+    if (!r || !r.ok) { tbody.innerHTML = '<tr><td colspan="5" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+    var list = r.data.list || [];
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">暂无招生指标</td></tr>'; return; }
+    tbody.innerHTML = list.map(function (x) {
+      var cls = x.rate >= 100 ? 'ok' : (x.rate >= 60 ? '' : 'warn');
+      var pct = Math.min(100, x.rate);
+      return '<tr><td>' + esc(x.month) + '</td><td>' + esc(x.owner) + '</td><td class="num">' + x.target + '</td><td class="num">' + x.actual + '</td>' +
+        '<td><div style="display:flex;align-items:center;gap:8px"><div class="progress ' + cls + '" style="flex:1"><i style="width:' + pct + '%"></i></div><span class="num" style="min-width:48px">' + x.rate + '%</span></div></td></tr>';
+    }).join('');
+  });
+})();
+</script>
+</body>
+</html>

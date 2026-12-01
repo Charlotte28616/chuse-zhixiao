@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>办理转班 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="transfers">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>办理转班</h2><div class="sub">选择原班在读学员与同科目目标班，提交后即时生效</div></div>
+      <a class="btn" href="transfers.html">返回列表</a>
+    </div>
+    <div class="card" style="max-width:680px">
+      <div class="form-2col">
+        <div class="field"><label>原班 <span class="req">*</span></label><select class="select" id="f_from"></select></div>
+        <div class="field"><label>学员（原班在读） <span class="req">*</span></label><select class="select" id="f_student"></select></div>
+        <div class="field"><label>目标班（同科目） <span class="req">*</span></label><select class="select" id="f_to"></select></div>
+        <div class="field"><label>生效日期</label><input class="input" id="f_eff" type="date"></div>
+      </div>
+      <div style="margin-top:8px"><button class="btn btn-primary" id="btnSubmit">确认转班</button></div>
+      <p class="muted" style="font-size:12px;margin-top:12px">转班规则：仅同科目；目标班容量已满则拒绝；撤销将回滚在读与未发生课次归属。</p>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fFrom = document.getElementById('f_from');
+  var fStudent = document.getElementById('f_student');
+  var fTo = document.getElementById('f_to');
+  var fEff = document.getElementById('f_eff');
+  var classes = [];
+  fEff.value = Business.today();
+
+  function fillTo() {
+    var from = classes.filter(function (c) { return c.code === fFrom.value; })[0];
+    var targets = classes.filter(function (c) { return from && c.subject === from.subject && c.code !== from.code; });
+    fTo.innerHTML = targets.length ? targets.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('') : '<option value="">无同科目目标班</option>';
+  }
+  function loadRoster() {
+    var code = fFrom.value;
+    fStudent.innerHTML = '<option value="">加载中…</option>';
+    if (!code) return;
+    Api.get('/api/classes/' + code + '/roster', { date: fEff.value || Business.today() }).then(function (r) {
+      if (!r || !r.ok) { fStudent.innerHTML = '<option value="">' + esc((r && r.message) || '加载失败') + '</option>'; return; }
+      var list = r.data.list || [];
+      fStudent.innerHTML = list.length ? list.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '（' + esc(s.code) + '）</option>'; }).join('') : '<option value="">该班无在读学员</option>';
+    });
+  }
+  function loadClasses() {
+    return Api.get('/api/classes').then(function (r) {
+      classes = (r && r.ok) ? r.data.list : [];
+      fFrom.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '（' + esc(Dict.label('subject', c.subject)) + '）</option>'; }).join('');
+      fillTo(); loadRoster();
+    });
+  }
+  fFrom.addEventListener('change', function () { fillTo(); loadRoster(); });
+  document.getElementById('btnSubmit').addEventListener('click', function () {
+    if (!fFrom.value || !fStudent.value || !fTo.value) { UI.toast('请选择原班、学员和目标班', 'warning'); return; }
+    var data = { studentId: fStudent.value, fromClassCode: fFrom.value, toClassCode: fTo.value, effectiveDate: fEff.value || Business.today() };
+    Api.post('/api/transfers', data).then(function (r) {
+      if (r && r.ok) { UI.toast('转班已生效', 'success'); setTimeout(function () { location.href = 'transfers.html'; }, 600); }
+      else UI.toast((r && r.message) || '转班失败', 'danger');
+    });
+  });
+  loadClasses();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>财务报销 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="finance">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>财务报销</h2><div class="sub">核算期间 · 收入 / 支出 / 结余 · 支出分摊</div></div>
+      <div><a class="btn" href="finance-import.html">导入支出</a> <a class="btn btn-primary" href="finance-expense-new.html">+ 新建支出</a></div>
+    </div>
+    <div class="card"><div class="toolbar">
+      <label class="muted" style="font-size:13px">核算期间</label>
+      <input class="input" type="month" id="fPeriod" style="max-width:180px">
+      <button class="btn" id="btnQuery">查询</button>
+    </div></div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="k-label">收入（报名实收）</div><div class="k-value" id="k-income">—</div><div class="k-foot">本期已确认报名</div></div>
+      <div class="kpi"><div class="k-label">支出合计</div><div class="k-value" id="k-expense">—</div><div class="k-foot">本期全部支出</div></div>
+      <div class="kpi"><div class="k-label">已付金额</div><div class="k-value" id="k-paid">—</div><div class="k-foot">状态为已付</div></div>
+      <div class="kpi"><div class="k-label">结余</div><div class="k-value" id="k-profit">—</div><div class="k-foot">收入 − 支出</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">支出明细</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>科目</th><th class="num">金额</th><th>分摊</th><th>状态</th><th>经办</th><th>备注</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fPeriod = document.getElementById('fPeriod');
+  var tbody = document.getElementById('tbody');
+  fPeriod.value = Business.today().slice(0, 7);
+  function money(n) { return '¥' + Number(n || 0).toLocaleString('zh-CN'); }
+  function load() {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">加载中…</td></tr>';
+    Api.get('/api/finance/overview', { period: fPeriod.value }).then(function (r) {
+      if (!r || !r.ok) { tbody.innerHTML = '<tr><td colspan="6" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+      var d = r.data;
+      document.getElementById('k-income').textContent = money(d.income);
+      document.getElementById('k-expense').textContent = money(d.expense);
+      document.getElementById('k-paid').textContent = money(d.paid);
+      document.getElementById('k-profit').textContent = money(d.profit);
+      var list = d.expenses || [];
+      if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">本期暂无支出</td></tr>'; return; }
+      tbody.innerHTML = list.map(function (e) {
+        var st = e.status === 'paid' ? '<span class="tag tag-success">已付</span>' : '<span class="tag tag-warning">待付</span>';
+        return '<tr><td>' + esc(e.subjectName || '—') + '</td><td class="num">' + money(e.amount) + '</td><td>' + esc(e.alloc || '—') + '</td><td>' + st + '</td><td>' + esc(e.operator || '—') + '</td><td>' + esc(e.remark || '—') + '</td></tr>';
+      }).join('');
+    });
+  }
+  document.getElementById('btnQuery').addEventListener('click', load);
+  load();
+})();
+</script>
+</body>
+</html>

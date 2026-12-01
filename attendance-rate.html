@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出勤率 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="attendance-rate">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>出勤率</h2><div class="sub">口径唯一权威：应到 = 考勤记录条数，实到 = 正常 + 补课，&lt; 80% 低出勤</div></div>
+    </div>
+    <div class="kpi-row" style="grid-template-columns:repeat(3,1fr)">
+      <div class="kpi"><div class="k-label">整体出勤率</div><div class="k-value" id="k-rate">—</div><div class="k-foot" id="k-rate-foot">—</div></div>
+      <div class="kpi"><div class="k-label">应到人次</div><div class="k-value" id="k-should">—</div><div class="k-foot">考勤记录条数</div></div>
+      <div class="kpi"><div class="k-label">实到人次</div><div class="k-value" id="k-actual">—</div><div class="k-foot">正常 + 补课</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">按班级出勤率</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>班级</th><th class="num">应到</th><th class="num">实到</th><th class="num">出勤率</th><th>状态</th></tr></thead>
+          <tbody id="body"><tr><td colspan="5" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var body = document.getElementById('body');
+  function load() {
+    Api.get('/api/attendance-rate').then(function (r) {
+      if (r && r.ok) {
+        document.getElementById('k-rate').textContent = r.data.rate + '%';
+        document.getElementById('k-rate-foot').textContent = '实到 ' + r.data.actual + ' / 应到 ' + r.data.should;
+        document.getElementById('k-should').textContent = r.data.should;
+        document.getElementById('k-actual').textContent = r.data.actual;
+      } else UI.toast((r && r.message) || '加载失败', 'danger');
+    });
+    Api.get('/api/classes').then(function (cr) {
+      var classes = (cr && cr.ok) ? cr.data.list : [];
+      if (!classes.length) { body.innerHTML = '<tr><td colspan="5" class="empty">暂无班级</td></tr>'; return; }
+      var jobs = classes.map(function (c) {
+        return Api.get('/api/attendance-rate', { classCode: c.code }).then(function (r) { return { c: c, r: r }; });
+      });
+      Promise.all(jobs).then(function (rows) {
+        body.innerHTML = rows.map(function (x) {
+          var d = (x.r && x.r.ok) ? x.r.data : { should: 0, actual: 0, rate: 0 };
+          var low = d.should > 0 && d.rate < 80;
+          var st = d.should === 0 ? '<span class="tag tag-muted">未考勤</span>' : (low ? '<span class="tag tag-danger">低出勤</span>' : '<span class="tag tag-success">正常</span>');
+          return '<tr><td>' + esc(x.c.name) + '</td><td class="num">' + d.should + '</td><td class="num">' + d.actual + '</td><td class="num">' + d.rate + '%</td><td>' + st + '</td></tr>';
+        }).join('');
+      });
+    });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

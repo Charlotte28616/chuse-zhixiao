@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新建支出 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="finance">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>新建支出</h2><div class="sub">核算期间 · 分摊科目 · 金额与分摊说明</div></div>
+      <a class="btn" href="finance.html">返回财务</a>
+    </div>
+    <div class="card" style="max-width:680px">
+      <div class="form-2col">
+        <div class="field"><label>核算期间</label><input class="input" type="month" id="f_period"></div>
+        <div class="field"><label>支出科目 <span class="req">*</span></label><select class="select" id="f_subject"></select></div>
+        <div class="field"><label>金额 <span class="req">*</span></label><input class="input" type="number" id="f_amount"></div>
+        <div class="field"><label>分摊说明</label><input class="input" id="f_alloc" placeholder="如：主校区 100%"></div>
+        <div class="field full" style="grid-column:1/-1"><label>备注</label><input class="input" id="f_remark"></div>
+      </div>
+      <div style="margin-top:8px"><button class="btn btn-primary" id="btnSubmit">提交支出</button></div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var fSubject = document.getElementById('f_subject');
+  var fPeriod = document.getElementById('f_period');
+  fPeriod.value = Business.today().slice(0, 7);
+  var subjects = [];
+  Api.get('/api/finance/subjects').then(function (r) {
+    subjects = (r && r.ok) ? r.data.list : [];
+    fSubject.innerHTML = subjects.length ? subjects.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') : '<option value="">无可用科目</option>';
+  });
+  document.getElementById('btnSubmit').addEventListener('click', function () {
+    var sid = fSubject.value;
+    var subj = subjects.filter(function (s) { return String(s.id) === String(sid); })[0];
+    var amount = document.getElementById('f_amount').value;
+    if (!subj || amount === '') { UI.toast('请选择科目并填写金额', 'warning'); return; }
+    var data = { period: fPeriod.value, subjectId: subj.id, subjectName: subj.name, amount: amount, alloc: document.getElementById('f_alloc').value, remark: document.getElementById('f_remark').value };
+    Api.post('/api/finance/expenses', data).then(function (r) {
+      if (r && r.ok) { UI.toast('支出已登记', 'success'); setTimeout(function () { location.href = 'finance.html'; }, 600); }
+      else UI.toast((r && r.message) || '提交失败', 'danger');
+    });
+  });
+})();
+</script>
+</body>
+</html>

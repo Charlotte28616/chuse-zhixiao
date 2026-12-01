@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>老带新 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="referral-analysis">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>老带新</h2><div class="sub">推荐关系链 · 福利核销</div></div>
+      <span class="muted" id="tip" style="font-size:13px"></span>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>推荐人</th><th>被推荐学员</th><th>报名单号</th><th>福利</th><th>报名日期</th><th>状态</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="6" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var tbody = document.getElementById('tbody');
+  var tip = document.getElementById('tip');
+  Api.get('/api/referral').then(function (r) {
+    if (!r || !r.ok) { tbody.innerHTML = '<tr><td colspan="6" class="empty">' + esc((r && r.message) || '加载失败') + '</td></tr>'; if (r && r.message) UI.toast(r.message, 'danger'); return; }
+    var list = r.data.rows || [];
+    tip.textContent = '共 ' + r.data.total + ' 条推荐转化';
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无老带新记录</td></tr>'; return; }
+    tbody.innerHTML = list.map(function (x) {
+      var st = x.status === 'confirmed' ? '<span class="tag tag-success">已确认</span>' : '<span class="tag tag-muted">' + esc(x.status) + '</span>';
+      return '<tr><td>' + esc(x.referrer) + '</td><td>' + esc(x.studentName) + '</td><td>' + esc(x.id) + '</td><td>' + esc(x.benefit || '—') + '</td><td>' + esc(x.joinDate) + '</td><td>' + st + '</td></tr>';
+    }).join('');
+  });
+})();
+</script>
+</body>
+</html>

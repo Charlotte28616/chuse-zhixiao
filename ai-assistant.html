@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 智能助手 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+<body data-page="ai-assistant">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>AI 智能教务助手<span class="ai-demo-badge">演示数据</span></h2><div class="sub">语音 / 文字查询学生数据 · 华为云 SIS 语音识别与合成（接口预留）</div></div>
+    </div>
+    <div class="ai-workspace" style="grid-template-columns:1fr 1fr">
+      <div>
+        <div class="card">
+          <div class="voice-stage">
+            <div class="voice-orb" id="orb"></div>
+            <div class="voice-state" id="state">等待提问</div>
+            <button class="voice-mic" id="mic">🎤</button>
+            <button class="btn" id="btnStop" style="margin-top:10px">停止 / 取消</button>
+          </div>
+        </div>
+        <div class="card"><div class="card-title">快捷问题</div><div class="qa-quick" id="quick"></div></div>
+        <div class="card"><div class="card-title">或直接输入文字提问</div>
+          <div style="display:flex;gap:8px"><input class="input" id="txt" placeholder="例如：查询白梓萱最近的考勤率"><button class="btn btn-primary" id="btnAsk">发送</button></div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="min-height:460px"><div class="card-title">对话记录 <button class="btn btn-sm" id="btnReplay" style="float:right">重播最近回答</button></div>
+          <div id="log"><div class="muted" style="font-size:13px">点击麦克风或快捷问题开始。回答中的考勤率 / 评分均来自后端数据，非大模型编造。</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var orb = document.getElementById('orb'), state = document.getElementById('state'), log = document.getElementById('log');
+  var lastAnswer = '', pending = null;
+  function setOrb(cls, text) { orb.className = 'voice-orb' + (cls ? ' ' + cls : ''); state.textContent = text; }
+  function speak(text) {
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = 1; speechSynthesis.speak(u); } catch (e) {}
+  }
+  function bubble(who, text, card) {
+    var av = who === 'user' ? '我' : 'AI';
+    var h = '<div class="qa-msg ' + who + '"><div class="qa-av">' + av + '</div><div class="qa-bubble">' + esc(text);
+    if (card) h += '<div class="m-list-item" style="margin:8px 0 0;padding:10px"><div class="m-li-main"><div class="m-li-t">' + esc(card.title) + '</div><div class="m-li-s">' + card.lines.map(function (l) { return esc(l); }).join(' · ') + '</div></div></div>';
+    h += '</div></div>';
+    log.insertAdjacentHTML('beforeend', h); log.scrollTop = log.scrollHeight;
+  }
+  function ask(text, viaVoice) {
+    if (!text) return;
+    bubble('user', text);
+    if (viaVoice) setOrb('listening', '正在监听 / 识别语音…');
+    else setOrb('thinking', 'AI 正在分析…');
+    pending = setTimeout(function () {
+      setOrb('thinking', '正在查询学生数据…');
+      AiApi.askQuestion(text).then(function (r) {
+        var d = r.data; lastAnswer = d.answer;
+        setOrb('', '正在语音播报…');
+        bubble('ai', d.answer, d.card);
+        speak(d.answer);
+        setTimeout(function () { setOrb('', '等待提问'); }, 1200);
+      }).catch(function () { setOrb('error', '请求失败'); });
+    }, 800);
+  }
+  document.getElementById('mic').addEventListener('click', function () { ask('查询白梓萱最近的考勤率', true); });
+  document.getElementById('btnAsk').addEventListener('click', function () { var t = document.getElementById('txt').value.trim(); if (t) { ask(t, false); document.getElementById('txt').value = ''; } });
+  document.getElementById('txt').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('btnAsk').click(); });
+  document.getElementById('btnStop').addEventListener('click', function () { if (pending) clearTimeout(pending); try { speechSynthesis.cancel(); } catch (e) {} setOrb('', '已停止'); });
+  document.getElementById('btnReplay').addEventListener('click', function () { if (lastAnswer) speak(lastAnswer); else UI.toast('暂无回答可重播', 'warning'); });
+  AiApi.getQuickQuestions().then(function (r) {
+    var host = document.getElementById('quick');
+    host.innerHTML = (r.data || []).map(function (q) { return '<span class="qa-chip" data-q="' + esc(q) + '">' + esc(q) + '</span>'; }).join('');
+    host.addEventListener('click', function (e) { var q = e.target.getAttribute('data-q'); if (q) ask(q, false); });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>班级管理 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="classes">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>班级管理</h2>
+          <div class="sub">班级科目、教师、容量与状态 · 需「排课管理」权限</div>
+        </div>
+      </div>
+      <div id="crud-main"></div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    UI.crud({
+      title: '班级', perm: 'classes', endpoint: '/api/classes', newLabel: '新建班级',
+      columns: [
+        { key: 'code', label: '班级编码' },
+        { key: 'name', label: '班级名称' },
+        { key: 'subject', label: '科目', type: 'dict:subject' },
+        { key: 'teacher', label: '主讲教师' },
+        { key: 'capacity', label: '容量', align: 'right' },
+        { key: 'status', label: '状态', type: 'dict:classStatus' }
+      ],
+      fields: [
+        { key: 'code', label: '班级编码', required: true },
+        { key: 'name', label: '班级名称', required: true },
+        { key: 'subject', label: '科目', type: 'select', dict: 'subject', required: true },
+        { key: 'teacher', label: '主讲教师' },
+        { key: 'capacity', label: '容量', type: 'number' },
+        { key: 'status', label: '状态', type: 'select', dict: 'classStatus' }
+      ]
+    });
+  </script>
+</body>
+</html>

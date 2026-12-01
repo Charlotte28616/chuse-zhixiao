@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIS 分布 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body data-page="gis-analysis">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>GIS 学员分布</h2><div class="sub">按家长通讯地址聚合 · 示意分布（未接真实地理编码）</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">居住地分布示意</div>
+        <div class="map-box" id="map"><div class="empty">加载中…</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">按区域聚合</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>区域（地址前缀）</th><th class="num">人数</th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="2" class="empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  var map = document.getElementById('map');
+  var tbody = document.getElementById('tbody');
+  Api.get('/api/gis').then(function (r) {
+    if (!r || !r.ok) { map.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+    var pts = r.data.points || [], groups = r.data.groups || [];
+    if (!pts.length) { map.innerHTML = '<div class="empty">暂无地址数据</div>'; }
+    else {
+      map.innerHTML = pts.map(function (p, i) {
+        var left = 8 + (i * 37 % 84), top = 10 + (i * 53 % 80);
+        return '<div class="map-dot" style="left:' + left + '%;top:' + top + '%" title="' + esc(p.name) + '：' + esc(p.address) + '"></div>';
+      }).join('');
+    }
+    tbody.innerHTML = groups.length ? groups.map(function (g) {
+      return '<tr><td>' + esc(g.area) + '</td><td class="num">' + g.count + '</td></tr>';
+    }).join('') : '<tr><td colspan="2" class="empty">暂无数据</td></tr>';
+  });
+})();
+</script>
+</body>
+</html>

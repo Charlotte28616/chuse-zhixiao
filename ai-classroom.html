@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 智慧课堂 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+<body data-page="ai-classroom">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>AI 智慧课堂<span class="ai-demo-badge">演示数据</span></h2><div class="sub">摄像头采集 · 录像拍照 · 上传视频 · 提交 AI 动作分析</div></div>
+    </div>
+    <div class="ai-workspace">
+      <!-- 左：视频采集 -->
+      <div>
+        <div class="video-stage">
+          <video id="cam" autoplay muted playsinline></video>
+          <div class="skel-overlay" id="skel"></div>
+        </div>
+        <div class="video-ctrl">
+          <select class="select" id="camSel" style="max-width:200px"></select>
+          <button class="btn btn-danger" id="btnRec">● 开始录像</button>
+          <button class="btn" id="btnSnap">拍照</button>
+          <button class="btn" id="btnReset">重新录制</button>
+          <label class="btn" style="position:relative;overflow:hidden;margin:0">上传视频<input type="file" id="fileVideo" accept="video/*" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+          <span class="video-meta" id="recTime">00:00</span>
+          <span class="video-meta" id="devState">设备检测中…</span>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:8px">绿色骨架为骨骼叠加<b>预留接口</b>示意；真实关键点由后端 MediaPipe 输出。摄像头需浏览器授权。</p>
+      </div>
+      <!-- 右：课堂信息与分析控制 -->
+      <div>
+        <div class="card">
+          <div class="card-title">课堂信息</div>
+          <div class="field"><label>班级 / 课程</label><select class="select" id="fClass"></select></div>
+          <div class="field"><label>学生</label><select class="select" id="fStudent"></select></div>
+          <div class="field"><label>标准舞蹈动作</label><select class="select" id="fAction"></select></div>
+        </div>
+        <div class="card">
+          <div class="card-title">上传与 AI 分析</div>
+          <div style="font-size:12px;color:var(--color-text-3);margin-bottom:4px">视频上传进度</div>
+          <div class="progress" style="margin-bottom:6px"><i id="upBar" style="width:0%"></i></div>
+          <div class="video-meta" id="upPct" style="text-align:right;margin-bottom:12px">0%</div>
+          <div style="font-size:12px;color:var(--color-text-3);margin-bottom:4px">AI 分析状态</div>
+          <div id="anaStatus" style="margin-bottom:6px"><span class="tag tag-muted">待分析</span></div>
+          <div class="progress" style="margin-bottom:14px"><i id="anaBar" style="width:0%"></i></div>
+          <div class="video-meta" id="anaPct" style="text-align:right;margin-bottom:12px">0%</div>
+          <button class="btn btn-primary" id="btnAnalyze" style="width:100%">开始 AI 分析</button>
+          <button class="btn" id="btnDemoFill" style="width:100%;margin-top:8px">一键填入演示数据</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script src="ai-data.js"></script>
+<script src="ai-api.js"></script>
+<script src="ai-viz.js"></script>
+<script>
+(function () {
+  var camSel = document.getElementById('camSel'), video = document.getElementById('cam'), skel = document.getElementById('skel');
+  var devState = document.getElementById('devState'), recTime = document.getElementById('recTime');
+  var btnRec = document.getElementById('btnRec');
+  var stream = null, recorder = null, chunks = [], recording = false, timer = null, sec = 0, snapCanvas = document.createElement('canvas');
+
+  skel.innerHTML = AiViz.skeleton(window.AI_DATA.studentPose, { color: '#39d98a', conf: { rWrist: .4 } });
+
+  function setState(t, ok) { devState.textContent = t; devState.style.color = ok ? 'var(--color-success)' : 'var(--color-danger)'; }
+  function fmt(s) { var m = Math.floor(s / 60), x = s % 60; return (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+
+  function startCamera(deviceId) {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    var constraints = { video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false };
+    navigator.mediaDevices.getUserMedia(constraints).then(function (s) {
+      stream = s; video.srcObject = s; setState('设备已连接', true);
+    }).catch(function (err) {
+      setState('设备不可用：' + ((err && err.name) || '无权限'), false);
+      UI.toast('无法访问摄像头：请检查浏览器权限或设备连接', 'danger');
+    });
+  }
+  function listCams() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) { setState('浏览器不支持摄像头', false); return; }
+    navigator.mediaDevices.enumerateDevices().then(function (devs) {
+      var cams = devs.filter(function (d) { return d.kind === 'videoinput'; });
+      camSel.innerHTML = cams.length ? cams.map(function (c, i) { return '<option value="' + c.deviceId + '">' + (c.label || ('摄像头 ' + (i + 1))) + '</option>'; }).join('') : '<option value="">无摄像头设备</option>';
+      if (cams.length) startCamera(camSel.value); else setState('未检测到摄像头', false);
+    }).catch(function () { setState('设备枚举失败', false); });
+  }
+  camSel.addEventListener('change', function () { startCamera(camSel.value); });
+
+  btnRec.addEventListener('click', function () {
+    if (!stream) { UI.toast('摄像头未就绪', 'warning'); return; }
+    if (!recording) {
+      try { recorder = new MediaRecorder(stream); } catch (e) { UI.toast('当前浏览器不支持录像', 'danger'); return; }
+      chunks = []; recorder.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = function () { window.__lastRec = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })); UI.toast('录像完成，可开始 AI 分析', 'success'); };
+      recorder.start(); recording = true; btnRec.innerHTML = '<span class="rec-dot"></span>结束录像';
+      sec = 0; timer = setInterval(function () { sec++; recTime.textContent = fmt(sec); }, 1000);
+    } else {
+      recorder.stop(); recording = false; btnRec.textContent = '● 开始录像'; clearInterval(timer);
+    }
+  });
+  document.getElementById('btnSnap').addEventListener('click', function () {
+    if (!video.videoWidth) { UI.toast('画面未就绪', 'warning'); return; }
+    snapCanvas.width = video.videoWidth; snapCanvas.height = video.videoHeight;
+    snapCanvas.getContext('2d').drawImage(video, 0, 0);
+    window.__lastSnap = snapCanvas.toDataURL('image/jpeg', .9);
+    UI.toast('已拍照', 'success');
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    sec = 0; recTime.textContent = '00:00'; window.__lastRec = null; window.__lastSnap = null; UI.toast('已重置录制', 'success');
+  });
+  document.getElementById('fileVideo').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return; window.__uploadFile = f;
+    var bar = document.getElementById('upBar'), pct = document.getElementById('upPct'); var p = 0;
+    var t = setInterval(function () { p += Math.random() * 18 + 10; if (p >= 100) { p = 100; clearInterval(t); } bar.style.width = p + '%'; pct.textContent = Math.round(p) + '%'; }, 200);
+    UI.toast('已选择视频：' + f.name, 'success');
+  });
+
+  Api.get('/api/classes').then(function (r) { var cs = (r && r.ok) ? r.data.list : []; document.getElementById('fClass').innerHTML = cs.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join(''); });
+  Api.get('/api/students').then(function (r) { var ss = (r && r.ok) ? r.data.list : []; document.getElementById('fStudent').innerHTML = ss.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join(''); });
+  AiApi.getStandardActions().then(function (r) { var as = r.data || []; document.getElementById('fAction').innerHTML = as.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join(''); });
+
+  document.getElementById('btnAnalyze').addEventListener('click', function () {
+    var status = document.getElementById('anaStatus'); status.innerHTML = '<span class="tag tag-info">分析中…</span>';
+    var bar = document.getElementById('anaBar'), pct = document.getElementById('anaPct'); var p = 0;
+    var t = setInterval(function () {
+      p += Math.random() * 15 + 8;
+      if (p >= 100) { p = 100; clearInterval(t); status.innerHTML = '<span class="tag tag-success">分析完成</span>'; setTimeout(function () { location.href = 'ai-analysis.html?id=AN2026120101&demo=1'; }, 600); }
+      bar.style.width = p + '%'; pct.textContent = Math.round(p) + '%';
+    }, 250);
+  });
+  document.getElementById('btnDemoFill').addEventListener('click', function () { UI.toast('已填入演示数据（演示用）', 'success'); });
+
+  listCams();
+})();
+</script>
+</body>
+</html>

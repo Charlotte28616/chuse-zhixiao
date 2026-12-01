@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="teacher-mine" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">我的</div><div class="m-sub">教师 · 初色智校</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page">
+    <div class="m-card" style="display:flex;align-items:center;gap:14px">
+      <div class="m-avatar" style="width:56px;height:56px;border-radius:16px;font-size:20px">刘</div>
+      <div><div style="font-size:18px;font-weight:700">刘敏</div><div class="muted" style="font-size:12px">教师 · 舞蹈组 · 主校区</div></div>
+    </div>
+    <div class="m-card">
+      <div class="m-card-t">切换校区</div>
+      <select class="select" id="campus"></select>
+    </div>
+    <div class="m-card">
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">用户协议</div></div><span class="muted">›</span></div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">隐私说明</div></div><span class="muted">›</span></div>
+      <div class="m-roll-item"><div class="m-li-main"><div class="m-li-t">版本号</div></div><span class="muted">v1.0 · 原型</span></div>
+    </div>
+    <button class="btn btn-danger" id="btnLogout" style="width:100%">退出登录</button>
+  </div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var org = Org.get();
+  var sel = document.getElementById('campus');
+  var campuses = [{ id: 'C01', name: '主校区' }, { id: 'C02', name: '东城校区' }];
+  sel.innerHTML = campuses.map(function (c) { return '<option value="' + c.id + '"' + (c.id === org.campusId ? ' selected' : '') + '>' + c.name + '</option>'; }).join('');
+  sel.addEventListener('change', function () {
+    var c = campuses.filter(function (x) { return x.id === sel.value; })[0];
+    Org.set({ campusId: c.id, campusName: c.name });
+    UI.toast('已切换到 ' + c.name, 'success');
+  });
+  document.getElementById('btnLogout').addEventListener('click', function () { UI.toast('原型演示：退出登录', 'warning'); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>缴费收据 · 初色智校</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  @media print { #app-nav, .app-topbar { display:none !important; } .app-content { margin:0 !important; padding:0 !important; } .card { box-shadow:none; border:none; } }
+</style>
+</head>
+<body data-page="registration">
+<aside id="app-nav"></aside>
+<main class="app-content">
+  <div class="page-inner">
+    <div class="app-topbar">
+      <div class="page-head"><h2>缴费收据</h2><div class="sub">服务端出号 · 可打印</div></div>
+      <div><a class="btn" href="registration.html">返回列表</a> <button class="btn btn-primary" id="btnPrint">打印</button></div>
+    </div>
+    <div class="card" id="ticket" style="max-width:440px;margin:0 auto;font-family:var(--font-num)"><div class="empty">加载中…</div></div>
+  </div>
+</main>
+<script src="permissions.js"></script>
+<script src="dict.js"></script>
+<script src="business.js"></script>
+<script src="common.js"></script>
+<script src="api.js"></script>
+<script>
+(function () {
+  function q(name) { var m = location.search.match(new RegExp('[?&]' + name + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  var id = q('id');
+  var ticket = document.getElementById('ticket');
+  document.getElementById('btnPrint').addEventListener('click', function () { window.print(); });
+  if (!id) { ticket.innerHTML = '<div class="empty">缺少报名单号</div>'; return; }
+  Api.post('/api/registrations/' + id + '/receipt').then(function (r) {
+    if (!r || !r.ok) { ticket.innerHTML = '<div class="empty">' + esc((r && r.message) || '开具失败') + '</div>'; return; }
+    var reg = r.data.reg;
+    ticket.innerHTML =
+      '<div style="text-align:center;border-bottom:1px dashed var(--color-border);padding-bottom:12px;margin-bottom:12px">' +
+        '<div style="font-family:var(--font-title);font-size:20px;margin-bottom:4px">初色艺术 · 缴费收据</div>' +
+        '<div class="muted" style="font-size:12px">收据编号 ' + esc(r.data.receiptNo) + '</div>' +
+      '</div>' +
+      '<dl class="kv-list">' +
+        '<dt>学员</dt><dd>' + esc(reg.studentName) + '</dd>' +
+        '<dt>科目</dt><dd>' + esc(Dict.label('subject', reg.subject)) + '</dd>' +
+        '<dt>班级</dt><dd>' + esc(reg.classCode) + '</dd>' +
+        '<dt>实收</dt><dd>¥' + Number(reg.actualFee || 0).toLocaleString('zh-CN') + '</dd>' +
+        '<dt>课时</dt><dd>' + esc(reg.hours) + '</dd>' +
+        '<dt>报名日期</dt><dd>' + esc(reg.joinDate || '') + '</dd>' +
+        '<dt>经办</dt><dd>' + esc(reg.operator || '—') + '</dd>' +
+      '</dl>' +
+      '<div style="text-align:center;margin-top:16px;border-top:1px dashed var(--color-border);padding-top:12px" class="muted">感谢您的信任 · 初色艺术</div>';
+  });
+})();
+</script>
+</body>
+</html>

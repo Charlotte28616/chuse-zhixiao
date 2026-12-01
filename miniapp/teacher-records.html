@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考勤记录 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="teacher-records" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">考勤记录</div><div class="m-sub" id="sub">我的登记记录</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page"><div id="list"><div class="empty">加载中…</div></div></div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var ST = { present: ['正常', 'tag-success'], leave: ['请假', 'tag-warning'], absent: ['缺课', 'tag-danger'], makeup: ['补课', 'tag-info'] };
+  var list = document.getElementById('list');
+  Api.get('/api/attendances').then(function (r) {
+    if (!r || !r.ok) { list.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+    var rows = (r.data.list || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    document.getElementById('sub').textContent = '共 ' + rows.length + ' 条';
+    if (!rows.length) { list.innerHTML = '<div class="empty">暂无考勤记录</div>'; return; }
+    list.innerHTML = rows.map(function (a) {
+      var st = ST[a.status] || [a.status, 'tag-muted'];
+      return '<div class="m-list-item"><div class="m-li-main"><div class="m-li-t">' + esc(a.studentName || a.studentId) + '</div>' +
+        '<div class="m-li-s">' + esc(a.date) + ' · ' + esc(a.classCode) + ' · 扣 ' + esc(a.deductLessons || 0) + ' 课时</div></div>' +
+        '<span class="tag ' + st[1] + '">' + st[0] + '</span></div>';
+    }).join('');
+  });
+})();
+</script>
+</body>
+</html>

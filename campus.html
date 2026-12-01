@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校区管理 · 初色智校</title>
+  <link rel="stylesheet" href="common.css">
+</head>
+<body data-page="campus">
+  <aside id="app-nav"></aside>
+  <main class="app-content">
+    <div class="page-inner">
+      <div class="app-topbar">
+        <div class="page-head">
+          <h2>校区管理</h2>
+          <div class="sub">企业下属校区的增删改查 · 需「系统管理」权限</div>
+        </div>
+      </div>
+      <div id="crud-main"></div>
+    </div>
+  </main>
+  <script src="permissions.js"></script>
+  <script src="dict.js"></script>
+  <script src="common.js"></script>
+  <script src="api.js"></script>
+  <script>
+    UI.crud({
+      title: '校区', perm: 'system', endpoint: '/api/campuses', newLabel: '新建校区',
+      columns: [
+        { key: 'code', label: '校区编码' },
+        { key: 'name', label: '校区名称' },
+        { key: 'address', label: '地址' },
+        { key: 'status', label: '状态', type: 'tag' }
+      ],
+      fields: [
+        { key: 'code', label: '校区编码', required: true },
+        { key: 'name', label: '校区名称', required: true },
+        { key: 'address', label: '地址' },
+        { key: 'status', label: '状态', type: 'select', options: [{ value: '启用', label: '启用' }, { value: '停用', label: '停用' }] }
+      ]
+    });
+  </script>
+</body>
+</html>

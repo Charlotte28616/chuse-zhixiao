@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的班级 · 初色智校</title>
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="m-app.css">
+</head>
+<body data-page="teacher-classes" data-side="teacher">
+<div class="m-app">
+  <div class="m-topbar"><div><div class="m-title">我的班级</div><div class="m-sub" id="sub">—</div></div><div class="m-avatar">刘</div></div>
+  <div class="m-page"><div id="list"><div class="empty">加载中…</div></div></div>
+  <nav class="m-tabbar" id="m-tabbar"></nav>
+</div>
+<script src="../mock.js"></script>
+<script src="../permissions.js"></script>
+<script src="../dict.js"></script>
+<script src="../business.js"></script>
+<script src="../common.js"></script>
+<script src="../api.js"></script>
+<script src="m-app.js"></script>
+<script>
+(function () {
+  var list = document.getElementById('list');
+  Api.get('/api/classes').then(function (r) {
+    if (!r || !r.ok) { list.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
+    var cs = r.data.list || [];
+    document.getElementById('sub').textContent = '共 ' + cs.length + ' 个班级';
+    if (!cs.length) { list.innerHTML = '<div class="empty">暂无班级</div>'; return; }
+    list.innerHTML = cs.map(function (c) {
+      return '<div class="m-list-item"><div class="m-avatar-sm">' + esc(c.name.slice(0, 1)) + '</div>' +
+        '<div class="m-li-main"><div class="m-li-t">' + esc(c.name) + '</div>' +
+        '<div class="m-li-s">' + esc(c.teacher || '') + ' · ' + esc(Dict.label('subject', c.subject)) + ' · ' + esc(c.schedule || '') + '</div></div>' +
+        '<a class="btn btn-sm btn-primary" href="teacher-att.html?class=' + encodeURIComponent(c.code) + '">点名</a></div>';
+    }).join('');
+  });
+})();
+</script>
+</body>
+</html>
