@@ -182,28 +182,92 @@ function handleBiz(method, pathname, query, body, req, res) {
   if (pathname === '/api/finance/expenses' && method === 'POST') { e = go('finance'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.financeExpenses = db.financeExpenses || []; var ne = Object.assign({ id: nextId(db.financeExpenses), status: 'pending', orgId: query.orgId, operator: sessionName(req) }, body); db.financeExpenses.unshift(ne); atomicWrite(db); sendJSON(res, 200, { ok: true, data: ne }); return true; }
   if (pathname === '/api/gis' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: business.gisDistribution(db) }); return true; }
 
-  /* ===== AI 智慧教学：演示接口（结构对齐前端 ai-api.js；真实算法后续接华为云） ===== */
+  /* ===== AI 智慧教学：演示接口（登录即可；家长的报告/成长档案按归属 + 已发布过滤） ===== */
   if (pathname === '/api/ai/health' && method === 'GET') { sendJSON(res, 200, { status: 'up', module: 'ai', integrated: false }); return true; }
-  if (pathname === '/api/ai/actions' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: db.aiActions || aiDemo.actions }); return true; }
-  if (pathname === '/api/ai/actions' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); var na = Object.assign({ id: 'A' + String(Date.now()).slice(-6), usageCount: 0 }, body); db.aiActions.push(na); atomicWrite(db); sendJSON(res, 200, { ok: true, data: na }); return true; }
+  if (pathname === '/api/ai/actions' && method === 'GET') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: db.aiActions || aiDemo.actions }); return true; }
+  if (pathname === '/api/ai/actions' && method === 'POST') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); var na = Object.assign({ id: 'A' + String(Date.now()).slice(-6), usageCount: 0 }, body); db.aiActions.push(na); atomicWrite(db); sendJSON(res, 200, { ok: true, data: na }); return true; }
   m = pathname.match(/^\/api\/ai\/actions\/([^\/]+)$/);
-  if (m && method === 'PUT') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_i = 0; ai_i < db.aiActions.length; ai_i++) { if (String(db.aiActions[ai_i].id) === m[1]) { Object.assign(db.aiActions[ai_i], body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiActions[ai_i] }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
-  if (m && method === 'DELETE') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_j = 0; ai_j < db.aiActions.length; ai_j++) { if (String(db.aiActions[ai_j].id) === m[1]) { db.aiActions.splice(ai_j, 1); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], deleted: true } }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
-  if (pathname === '/api/ai/analysis' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: { taskId: 'T' + String(Date.now()).slice(-6), status: 'queued', progress: 0 } }); return true; }
+  if (m && method === 'PUT') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_i = 0; ai_i < db.aiActions.length; ai_i++) { if (String(db.aiActions[ai_i].id) === m[1]) { Object.assign(db.aiActions[ai_i], body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiActions[ai_i] }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
+  if (m && method === 'DELETE') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_j = 0; ai_j < db.aiActions.length; ai_j++) { if (String(db.aiActions[ai_j].id) === m[1]) { db.aiActions.splice(ai_j, 1); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], deleted: true } }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
+  if (pathname === '/api/ai/analysis' && method === 'POST') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } sendJSON(res, 200, { ok: true, data: { taskId: 'T' + String(Date.now()).slice(-6), status: 'queued', progress: 0 } }); return true; }
   m = pathname.match(/^\/api\/ai\/analysis\/([^\/]+)$/);
-  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.analysis }); return true; }
+  if (m && method === 'GET') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.analysis }); return true; }
   m = pathname.match(/^\/api\/ai\/reports\/([^\/]+)\/publish$/);
-  if (m && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiReport = Object.assign({}, db.aiReport || aiDemo.report, { id: m[1], status: 'published', reviewed: true }); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], status: 'published' } }); return true; }
+  if (m && method === 'POST') { var ps = getSession(req); if (!ps) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } if (ps.role === 'parent') { sendJSON(res, 403, { ok: false, message: '家长无权发布报告' }); return true; } db = readDB(); db.aiReport = Object.assign({}, db.aiReport || aiDemo.report, { id: m[1], status: 'published', reviewed: true }); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], status: 'published' } }); return true; }
   m = pathname.match(/^\/api\/ai\/reports\/([^\/]+)$/);
-  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: db.aiReport || aiDemo.report }); return true; }
-  if (m && method === 'PUT') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiReport = Object.assign({}, aiDemo.report, body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiReport }); return true; }
+  if (m && method === 'GET') { var gs = getSession(req); if (!gs) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); var rpt = db.aiReport || aiDemo.report; if (gs.role === 'parent' && rpt.status !== 'published') { sendJSON(res, 404, { ok: false, message: '报告不存在或未发布' }); return true; } sendJSON(res, 200, { ok: true, data: rpt }); return true; }
+  if (m && method === 'PUT') { var us = getSession(req); if (!us) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } if (us.role === 'parent') { sendJSON(res, 403, { ok: false, message: '家长无权编辑报告' }); return true; } db = readDB(); db.aiReport = Object.assign({}, aiDemo.report, body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiReport }); return true; }
   m = pathname.match(/^\/api\/ai\/growth\/([^\/]+)$/);
-  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.growth }); return true; }
-  if (pathname === '/api/ai/qa' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: aiDemo.answer((body && body.question) || '', db, business) }); return true; }
-  if (pathname === '/api/ai/devices' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.devices }); return true; }
+  if (m && method === 'GET') { var xs = getSession(req); if (!xs) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } if (xs.role === 'parent' && (xs.childIds || []).map(String).indexOf(String(m[1])) === -1) { sendJSON(res, 404, { ok: false, message: '该学生不存在' }); return true; } var gr = JSON.parse(JSON.stringify(aiDemo.growth)); if (xs.role === 'parent') { gr.lessons = (gr.lessons || []).filter(function (l) { return l.published; }); } sendJSON(res, 200, { ok: true, data: gr }); return true; }
+  if (pathname === '/api/ai/qa' && method === 'POST') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: aiDemo.answer((body && body.question) || '', db, business) }); return true; }
+  if (pathname === '/api/ai/devices' && method === 'GET') { if (!getSession(req)) { sendJSON(res, 401, { ok: false, message: '未登录' }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.devices }); return true; }
   if (/^\/api\/ai\//.test(pathname)) { sendJSON(res, 404, { ok: false, message: '未实现的 AI 接口: ' + method + ' ' + pathname }); return true; }
 
   return false;
+}
+
+/* ---------- 小程序端 /api/mp/*：按登录身份过滤（家长只看自己孩子 / 教师只看自己班） ---------- */
+function handleMp(method, pathname, query, body, req, res) {
+  if (!/^\/api\/mp\//.test(pathname)) return false;
+  let m;
+  const s = getSession(req);
+  if (!s) { sendJSON(res, 401, { ok: false, message: '未登录或会话已失效' }); return true; }
+  const db = readDB();
+  const classes = db.classes || [];
+  const students = db.students || [];
+  const attendances = db.attendances || [];
+  const enrollments = db.enrollments || [];
+  const isTeacher = s.role === 'teacher';
+  const isParent = s.role === 'parent';
+  const childIds = function () { return (s.childIds || []).map(String); };
+  const myClassCodes = function () {
+    if (isTeacher) return classes.filter(function (c) { return c.teacher === s.teacherName; }).map(function (c) { return c.code; });
+    if (isParent) { const ids = childIds(); return enrollments.filter(function (e) { return ids.indexOf(String(e.studentId)) !== -1 && !e.leaveDate; }).map(function (e) { return e.classCode; }); }
+    return classes.map(function (c) { return c.code; });
+  };
+
+  if (pathname === '/api/mp/me' && method === 'GET') { sendJSON(res, 200, { ok: true, data: { role: s.role, name: s.name, teacherName: s.teacherName || '', parentName: s.parentName || '', childIds: s.childIds || [] } }); return true; }
+
+  if (pathname === '/api/mp/classes' && method === 'GET') {
+    let list = classes;
+    if (isTeacher) list = list.filter(function (c) { return c.teacher === s.teacherName; });
+    else if (isParent) { const cc = myClassCodes(); list = list.filter(function (c) { return cc.indexOf(c.code) !== -1; }); }
+    sendJSON(res, 200, { ok: true, data: { list: list, total: list.length } }); return true;
+  }
+  m = pathname.match(/^\/api\/mp\/classes\/([^\/]+)\/roster$/);
+  if (m && method === 'GET') {
+    const cc = m[1];
+    if (isTeacher) { const c = classes.filter(function (x) { return x.code === cc; })[0]; if (!c || c.teacher !== s.teacherName) { sendJSON(res, 403, { ok: false, message: '无权查看该班级' }); return true; } }
+    let list = business.roster(db, cc, query.date || business.today());
+    if (isParent) { const ids = childIds(); list = list.filter(function (x) { return ids.indexOf(String(x.id)) !== -1; }); }
+    sendJSON(res, 200, { ok: true, data: { list: list } }); return true;
+  }
+  if (pathname === '/api/mp/attendances' && method === 'GET') {
+    let list = attendances;
+    if (isTeacher) { const cc = myClassCodes(); list = list.filter(function (a) { return cc.indexOf(a.classCode) !== -1; }); }
+    else if (isParent) { const ids = childIds(); list = list.filter(function (a) { return ids.indexOf(String(a.studentId)) !== -1; }); }
+    sendJSON(res, 200, { ok: true, data: { list: list, total: list.length } }); return true;
+  }
+  if (pathname === '/api/mp/attendances' && method === 'POST') {
+    if (isParent) { sendJSON(res, 403, { ok: false, message: '家长无权登记考勤' }); return true; }
+    if (isTeacher) { const c = classes.filter(function (x) { return x.code === body.classCode; })[0]; if (!c || c.teacher !== s.teacherName) { sendJSON(res, 403, { ok: false, message: '只能登记自己班级的考勤' }); return true; } }
+    try { const r = business.recordAttendance(db, Object.assign({ orgId: s.orgId, operator: s.name }, body)); atomicWrite(db); sendJSON(res, 200, { ok: true, data: r }); }
+    catch (e2) { sendJSON(res, 200, { ok: false, message: e2.message, code: e2.code }); }
+    return true;
+  }
+  if (pathname === '/api/mp/attendance-rate' && method === 'GET') {
+    let list = attendances;
+    if (isTeacher) { const cc = myClassCodes(); list = list.filter(function (a) { return cc.indexOf(a.classCode) !== -1; }); }
+    else if (isParent) { const ids = childIds(); list = list.filter(function (a) { return ids.indexOf(String(a.studentId)) !== -1; }); }
+    const should = list.length; const actual = list.filter(function (a) { return a.status === 'present' || a.status === 'makeup'; }).length;
+    sendJSON(res, 200, { ok: true, data: { should: should, actual: actual, rate: should ? Math.round(actual / should * 1000) / 10 : 0 } }); return true;
+  }
+  if (pathname === '/api/mp/children' && method === 'GET') {
+    let list = isParent ? students.filter(function (x) { return childIds().indexOf(String(x.id)) !== -1; }) : students;
+    list = list.map(function (x) { return { id: x.id, name: x.name, code: x.code, status: x.status }; });
+    sendJSON(res, 200, { ok: true, data: { list: list, total: list.length } }); return true;
+  }
+  sendJSON(res, 404, { ok: false, message: '未实现的 mp 接口: ' + method + ' ' + pathname }); return true;
 }
 
 /* ---------- 汇总路由 ---------- */
@@ -234,11 +298,25 @@ function handleApi(method, pathname, query, body, req, res) {
   if (pathname === '/api/permissions') return sendJSON(res, 200, { ok: true, data: { permissions: permissions.PERMISSIONS, roles: permissions.roles() } });
 
   if (pathname === '/api/auth/login' && method === 'POST') {
-    if (!body.phone || !body.password) return sendJSON(res, 200, { ok: false, message: '请输入手机号和密码' });
-    const role = (body.role && permissions.roleDef(body.role)) ? body.role : 'admin';
+    if (!body.password) return sendJSON(res, 200, { ok: false, message: '请输入密码' });
+    const allowRoles = ['admin', 'teacher', 'parent'];
+    const role = allowRoles.indexOf(body.role) >= 0 ? body.role : (permissions.roleDef(body.role) ? body.role : 'admin');
     const token = 'tok_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    sessions[token] = { role: role, orgId: body.orgId || (db.org && db.org.orgId) || 'chuse', name: body.name || '管理员' };
-    return sendJSON(res, 200, { ok: true, data: { token: token, org: db.org, user: { name: body.name || '管理员', phone: body.phone, role: role } } });
+    const sess = { role: role, orgId: body.orgId || (db.org && db.org.orgId) || 'chuse', name: body.name || '管理员' };
+    if (role === 'teacher') {
+      const tl = db.teachers || [];
+      const t = tl.filter(function (x) { return body.phone && x.phone === body.phone; })[0] || tl[0];
+      if (t) { sess.teacherId = t.id; sess.teacherName = t.name; sess.name = t.name; }
+    } else if (role === 'parent') {
+      const pl = db.parents || [];
+      const p = pl.filter(function (x) { return body.phone && x.phone === body.phone; })[0] || pl[0];
+      if (p) {
+        sess.parentId = p.id; sess.parentName = p.name; sess.name = p.name;
+        sess.childIds = (db.students || []).filter(function (st) { return st.parentName === p.name || st.phone === p.phone; }).map(function (st) { return st.id; });
+      } else { sess.childIds = []; }
+    }
+    sessions[token] = sess;
+    return sendJSON(res, 200, { ok: true, data: { token: token, org: db.org, user: { name: sess.name, phone: body.phone, role: role } } });
   }
 
   if (pathname === '/api/self-test/ping') {
@@ -246,6 +324,7 @@ function handleApi(method, pathname, query, body, req, res) {
     return sendJSON(res, 200, { ok: true, data: { count: db.ping || 0 } });
   }
 
+  if (handleMp(method, pathname, query, body, req, res)) return;
   if (handleBiz(method, pathname, query, body, req, res)) return;
 
   const cm = pathname.match(/^\/api\/([a-zA-Z]+)(?:\/([^\/]+))?$/);

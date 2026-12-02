@@ -167,9 +167,12 @@
     var has = false; try { has = !!localStorage.getItem('chuse.token'); } catch (e) {}
     if (has) return Promise.resolve();
     if (_loginP) return _loginP;
+    var side = (document.body && document.body.getAttribute('data-side')) || '';
+    var role = side === 'teacher' ? 'teacher' : (side === 'parent' ? 'parent' : 'admin');
+    var uname = side === 'teacher' ? '教师' : (side === 'parent' ? '家长' : '演示管理员');
     _loginP = fetch(API_PREFIX + '/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: 'demo', password: 'demo', name: '演示管理员', role: 'admin' })
+      body: JSON.stringify({ password: 'demo', name: uname, role: role })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.ok && j.data && j.data.token) { try { localStorage.setItem('chuse.token', j.data.token); } catch (e) {} }
       return j;

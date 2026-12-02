@@ -23,7 +23,7 @@
 <script>
 (function () {
   var list = document.getElementById('list');
-  Api.get('/api/classes').then(function (r) {
+  Api.get('/api/mp/classes').then(function (r) {
     if (!r || !r.ok) { list.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
     var cs = r.data.list || [];
     document.getElementById('sub').textContent = '共 ' + cs.length + ' 个班级';

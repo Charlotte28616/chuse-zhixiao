@@ -39,7 +39,7 @@
 (function () {
   var today = Business.today();
   var wd = new Date(today + 'T00:00:00').getDay();
-  Api.get('/api/classes').then(function (r) {
+  Api.get('/api/mp/classes').then(function (r) {
     var cs = (r && r.ok) ? r.data.list : [];
     var todayClasses = cs.filter(function (c) { return (c.weekly || []).some(function (w) { return w.day === wd; }); });
     document.getElementById('todayCount').textContent = todayClasses.length + ' 节';

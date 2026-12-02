@@ -25,7 +25,7 @@
   var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   var childClass = 'CL2026003';
   var list = document.getElementById('list');
-  Api.get('/api/classes').then(function (r) {
+  Api.get('/api/mp/classes').then(function (r) {
     var cs = (r && r.ok) ? r.data.list : [];
     var cls = cs.filter(function (c) { return c.code === childClass; })[0];
     if (!cls) { list.innerHTML = '<div class="empty">暂无班级</div>'; return; }

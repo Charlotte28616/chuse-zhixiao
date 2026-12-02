@@ -24,7 +24,7 @@
 (function () {
   var ST = { present: ['正常', 'tag-success'], leave: ['请假', 'tag-warning'], absent: ['缺课', 'tag-danger'], makeup: ['补课', 'tag-info'] };
   var list = document.getElementById('list');
-  Api.get('/api/attendances').then(function (r) {
+  Api.get('/api/mp/attendances').then(function (r) {
     if (!r || !r.ok) { list.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
     var rows = (r.data.list || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     document.getElementById('sub').textContent = '共 ' + rows.length + ' 条';

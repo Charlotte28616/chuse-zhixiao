@@ -34,7 +34,7 @@
 
   function loadRoster() {
     roll.innerHTML = '<div class="empty">加载中…</div>';
-    Api.get('/api/classes/' + fClass.value + '/roster', { date: Business.today() }).then(function (r) {
+    Api.get('/api/mp/classes/' + fClass.value + '/roster', { date: Business.today() }).then(function (r) {
       if (!r || !r.ok) { roll.innerHTML = '<div class="empty">' + esc((r && r.message) || '加载失败') + '</div>'; return; }
       var list = r.data.list || [];
       cnt.textContent = list.length + ' 人';
@@ -65,7 +65,7 @@
     ids.forEach(function (sid) {
       chain = chain.then(function () {
         var st = statusMap[sid];
-        return Api.post('/api/attendances', { classCode: code, studentId: sid, date: Business.today(), status: st, deductLessons: st === 'present' ? 1 : 0 }).then(function (res) {
+        return Api.post('/api/mp/attendances', { classCode: code, studentId: sid, date: Business.today(), status: st, deductLessons: st === 'present' ? 1 : 0 }).then(function (res) {
           if (res && res.ok) ok++; else fail++;
         });
       });
@@ -74,7 +74,7 @@
   });
 
   var qc = q('class');
-  Api.get('/api/classes').then(function (r) {
+  Api.get('/api/mp/classes').then(function (r) {
     classes = (r && r.ok) ? r.data.list : [];
     fClass.innerHTML = classes.map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'; }).join('');
     if (qc) { for (var i = 0; i < classes.length; i++) { if (classes[i].code === qc) { fClass.value = qc; break; } } }

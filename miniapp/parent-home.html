@@ -39,7 +39,7 @@
 <script>
 (function () {
   var childClass = 'CL2026003';
-  Promise.all([Api.get('/api/classes'), Api.get('/api/attendance-rate')]).then(function (res) {
+  Promise.all([Api.get('/api/mp/classes'), Api.get('/api/mp/attendance-rate')]).then(function (res) {
     var cs = (res[0] && res[0].ok) ? res[0].data.list : [];
     var cls = cs.filter(function (c) { return c.code === childClass; })[0];
     var today = new Date(Business.today() + 'T00:00:00'); var wd = today.getDay();
