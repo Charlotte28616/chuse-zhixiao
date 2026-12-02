@@ -159,6 +159,23 @@
   }
 
   /* ---------- 统一请求 ---------- */
+  /* 演示自动登录：线上（非本地）且无 token 时，自动 POST /api/auth/login 换 token 并落盘。
+     仅用于演示/联调（后端登录为演示实现，不校验密码）；生产环境请改为正式登录页。 */
+  var _loginP = null;
+  function ensureLogin() {
+    if (window.isLocal && window.isLocal()) return Promise.resolve();
+    var has = false; try { has = !!localStorage.getItem('chuse.token'); } catch (e) {}
+    if (has) return Promise.resolve();
+    if (_loginP) return _loginP;
+    _loginP = fetch(API_PREFIX + '/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: 'demo', password: 'demo', name: '演示管理员', role: 'admin' })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.data && j.data.token) { try { localStorage.setItem('chuse.token', j.data.token); } catch (e) {} }
+      return j;
+    }).catch(function () { return { ok: false }; });
+    return _loginP;
+  }
   function request(method, path, body, params) {
     params = params || {};
     if (params.orgId === undefined) { try { params.orgId = window.Org.get().orgId; } catch (e) {} }
@@ -170,17 +187,27 @@
       });
     }
 
-    var headers = { 'Content-Type': 'application/json' };
-    var token = null;
-    try { token = localStorage.getItem('chuse.token'); } catch (e) {}
-    if (token) headers['Authorization'] = 'Bearer ' + token;
+    function doFetch() {
+      var headers = { 'Content-Type': 'application/json' };
+      var token = null;
+      try { token = localStorage.getItem('chuse.token'); } catch (e) {}
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      return fetch(full, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
+        .then(function (r) {
+          return r.json().catch(function () { return { ok: false, status: r.status, message: '响应解析失败（状态 ' + r.status + '）' }; })
+            .then(function (j) { if (r.status === 403) { j.status = 403; j.ok = false; } if (r.status === 401) { j.status = 401; j.ok = false; } return j; });
+        });
+    }
 
-    return fetch(full, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) {
-        return r.json().catch(function () { return { ok: false, message: '响应解析失败（状态 ' + r.status + '）' }; })
-          .then(function (j) { if (r.status === 403) { j.status = 403; j.ok = false; } return j; });
-      })
-      .catch(function (e) { return { ok: false, message: '网络异常: ' + e.message }; });
+    return ensureLogin().then(doFetch).then(function (j) {
+      /* token 失效（如服务重启换会话）→ 清旧 token 自动重登一次再重试 */
+      if (j && j.ok === false && j.status === 401) {
+        try { localStorage.removeItem('chuse.token'); } catch (e) {}
+        _loginP = null;
+        return ensureLogin().then(doFetch);
+      }
+      return j;
+    }).catch(function (e) { return { ok: false, message: '网络异常: ' + e.message }; });
   }
 
   window.Api = {
