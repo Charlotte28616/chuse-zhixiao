@@ -11,6 +11,7 @@ const url = require('url');
 const permissions = require('../permissions.js');
 const business = require('../business.js');
 const { createUploadTicket, supportsMediaType } = require('./obs-upload.js');
+const aiDemo = require('./ai-demo.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.resolve(ROOT, process.env.CHUSE_DATA_DIR || 'data');
@@ -181,11 +182,26 @@ function handleBiz(method, pathname, query, body, req, res) {
   if (pathname === '/api/finance/expenses' && method === 'POST') { e = go('finance'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.financeExpenses = db.financeExpenses || []; var ne = Object.assign({ id: nextId(db.financeExpenses), status: 'pending', orgId: query.orgId, operator: sessionName(req) }, body); db.financeExpenses.unshift(ne); atomicWrite(db); sendJSON(res, 200, { ok: true, data: ne }); return true; }
   if (pathname === '/api/gis' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: business.gisDistribution(db) }); return true; }
 
-  /* ===== AI 智慧教学：接口预留 =====
-     接入华为云 ModelArts(姿态/DTW) / OBS(视频) / MaaS(大模型) / SIS(语音) 后，
-     将下列桩替换为真实实现；密钥仅存服务端。详见 docs/AI-接口对接文档.md */
+  /* ===== AI 智慧教学：演示接口（结构对齐前端 ai-api.js；真实算法后续接华为云） ===== */
   if (pathname === '/api/ai/health' && method === 'GET') { sendJSON(res, 200, { status: 'up', module: 'ai', integrated: false }); return true; }
-  if (/^\/api\/ai\//.test(pathname)) { sendJSON(res, 501, { ok: false, message: 'AI 后端接口已预留：请接入华为云 ModelArts/OBS/MaaS/SIS 后启用（当前前端使用演示数据）' }); return true; }
+  if (pathname === '/api/ai/actions' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: db.aiActions || aiDemo.actions }); return true; }
+  if (pathname === '/api/ai/actions' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); var na = Object.assign({ id: 'A' + String(Date.now()).slice(-6), usageCount: 0 }, body); db.aiActions.push(na); atomicWrite(db); sendJSON(res, 200, { ok: true, data: na }); return true; }
+  m = pathname.match(/^\/api\/ai\/actions\/([^\/]+)$/);
+  if (m && method === 'PUT') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_i = 0; ai_i < db.aiActions.length; ai_i++) { if (String(db.aiActions[ai_i].id) === m[1]) { Object.assign(db.aiActions[ai_i], body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiActions[ai_i] }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
+  if (m && method === 'DELETE') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiActions = db.aiActions || aiDemo.actions.slice(); for (var ai_j = 0; ai_j < db.aiActions.length; ai_j++) { if (String(db.aiActions[ai_j].id) === m[1]) { db.aiActions.splice(ai_j, 1); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], deleted: true } }); return true; } } sendJSON(res, 404, { ok: false, message: '动作不存在' }); return true; }
+  if (pathname === '/api/ai/analysis' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: { taskId: 'T' + String(Date.now()).slice(-6), status: 'queued', progress: 0 } }); return true; }
+  m = pathname.match(/^\/api\/ai\/analysis\/([^\/]+)$/);
+  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.analysis }); return true; }
+  m = pathname.match(/^\/api\/ai\/reports\/([^\/]+)\/publish$/);
+  if (m && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiReport = Object.assign({}, db.aiReport || aiDemo.report, { id: m[1], status: 'published', reviewed: true }); atomicWrite(db); sendJSON(res, 200, { ok: true, data: { id: m[1], status: 'published' } }); return true; }
+  m = pathname.match(/^\/api\/ai\/reports\/([^\/]+)$/);
+  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: db.aiReport || aiDemo.report }); return true; }
+  if (m && method === 'PUT') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); db.aiReport = Object.assign({}, aiDemo.report, body); atomicWrite(db); sendJSON(res, 200, { ok: true, data: db.aiReport }); return true; }
+  m = pathname.match(/^\/api\/ai\/growth\/([^\/]+)$/);
+  if (m && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.growth }); return true; }
+  if (pathname === '/api/ai/qa' && method === 'POST') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } db = readDB(); sendJSON(res, 200, { ok: true, data: aiDemo.answer((body && body.question) || '', db, business) }); return true; }
+  if (pathname === '/api/ai/devices' && method === 'GET') { e = go('reports'); if (e) { sendJSON(res, e.status, { ok: false, message: e.message }); return true; } sendJSON(res, 200, { ok: true, data: aiDemo.devices }); return true; }
+  if (/^\/api\/ai\//.test(pathname)) { sendJSON(res, 404, { ok: false, message: '未实现的 AI 接口: ' + method + ' ' + pathname }); return true; }
 
   return false;
 }
