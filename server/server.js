@@ -10,9 +10,10 @@ const path = require('path');
 const url = require('url');
 const permissions = require('../permissions.js');
 const business = require('../business.js');
+const { createUploadTicket, supportsMediaType } = require('./obs-upload.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = path.resolve(ROOT, process.env.CHUSE_DATA_DIR || 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8088;
 
@@ -194,6 +195,23 @@ function handleApi(method, pathname, query, body, req, res) {
   const db = readDB();
 
   if (pathname === '/api/health') return sendJSON(res, 200, { ok: true, data: { status: 'up' } });
+  if (pathname === '/api/ai/uploads' && method === 'POST') {
+    const error = checkPerm(req, 'reports');
+    if (error) return sendJSON(res, error.status, { ok: false, message: error.message });
+    if (!supportsMediaType(body && body.contentType)) {
+      return sendJSON(res, 400, { ok: false, message: '请上传 JPEG、PNG、MP4 或 WebM 文件' });
+    }
+    try {
+      const ticket = createUploadTicket(body.contentType);
+      if (ticket) {
+        res.setHeader('Cache-Control', 'no-store');
+        return sendJSON(res, 200, { ok: true, data: ticket });
+      }
+    } catch {
+      return sendJSON(res, 502, { ok: false, message: 'OBS 上传授权生成失败' });
+    }
+    return sendJSON(res, 503, { ok: false, message: 'OBS 上传未启用或配置不完整' });
+  }
   if (pathname === '/api/dicts') return sendJSON(res, 200, { ok: true, data: db.dicts || DEFAULT_DICT });
   if (pathname === '/api/org/mine') return sendJSON(res, 200, { ok: true, data: db.org });
   if (pathname === '/api/stats/dashboard') return sendJSON(res, 200, { ok: true, data: db.stats });
@@ -229,9 +247,17 @@ const MIME = {
 function serveStatic(res, pathname) {
   let rel = pathname === '/' ? '/index.html' : pathname;
   rel = decodeURIComponent(rel.split('?')[0]);
-  if (/^\/(server|data)(\/|$)/.test(rel)) { res.writeHead(404); return res.end('Not Found'); }
   const file = path.join(ROOT, rel);
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
+  const relative = path.relative(ROOT, file);
+  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    res.writeHead(403); return res.end('Forbidden');
+  }
+  const top = relative.split(path.sep)[0].toLowerCase();
+  const fromData = path.relative(DATA_DIR, file);
+  const inData = fromData !== '..' && !fromData.startsWith('..' + path.sep) && !path.isAbsolute(fromData);
+  if (top === 'server' || top === 'data' || top === 'node_modules' || top.startsWith('.') || inData) {
+    res.writeHead(404); return res.end('Not Found');
+  }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not Found'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
